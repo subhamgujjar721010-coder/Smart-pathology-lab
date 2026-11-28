@@ -1942,9 +1942,6 @@ function buildDedicatedReportUrl(patient) {
     as: (patient.age || '') + '/' + (patient.gender || ''),
     id: patient.labId,
     dt: patient.date,
-    tm: patient.time || '',
-    st: patient.status || 'Pending',
-    cc: patient.centreCode || 'MAIN',
     rf: patient.refBy || 'Self',
     dr: state.settings.doc1 || 'Dr. Sanjeev Kumar, MBBS, (MD PATH) | Reg. No.-8799',
     dr2: state.settings.doc2 || '',
@@ -2244,14 +2241,14 @@ function applyThemeAndHeaders() {
   document.getElementById('prevWatermarkChk').checked = state.settings.watermark !== false;
   document.getElementById('prevDeptPageBreakChk').checked = state.settings.deptPageBreak !== false;
 
-  const preset = state.settings.logoPreset || (state.settings.logoData ? 'custom' : 'sp_text');
+  const preset = state.settings.logoPreset || (state.settings.logoData ? 'custom' : 'microscope');
   const hdrLogo = document.getElementById('hdrLogoBox');
   if (preset === 'custom' && state.settings.logoData) {
     hdrLogo.innerHTML = `<img src="${state.settings.logoData}" style="width:100%;height:100%;object-fit:contain;border-radius:8px;" alt="Logo" />`;
   } else if (preset === 'microscope' || preset === 'dna') {
     hdrLogo.innerHTML = getLogoSvgMarkup(preset, 30);
   } else {
-    hdrLogo.textContent = 'SPL';
+    hdrLogo.innerHTML = getLogoSvgMarkup('microscope', 30);
   }
 
   document.getElementById('cfgLabName').value = state.settings.labName || '';
@@ -2529,7 +2526,7 @@ function handleUrlCentreLogin() {
   const tParam = params.get('t') || '';
   const tokenObj = tParam ? decodeBase64Url(tParam) : null;
 
-  if (tokenObj && tokenObj.cloudUrl) {
+  if (tokenObj && tokenObj.cloudUrl && !state.settings.cloudUrl) {
     state.settings.cloudUrl = tokenObj.cloudUrl;
     state.settings.cloudKey = tokenObj.cloudKey || 'SPL_SYNC_2026';
   }
@@ -2912,6 +2909,8 @@ async function saveBooking() {
     items
   };
 
+  window.__splJustCreatedIds = window.__splJustCreatedIds || [];
+  window.__splJustCreatedIds.push(rec.id);
   state.patients.push(rec);
   activeReportPatientId = rec.id;
   saveState();
@@ -3139,20 +3138,15 @@ function loadResultEditor(pid) {
   Object.keys(groups).forEach((dept) => {
     const safeKey = encodeURIComponent(dept).replace(/%/g, '_');
     const curDeptCmt = getDeptComment(p, dept);
-    const calcCodes = new Set(['MCV', 'MCH', 'MCHC', 'BILI', 'GLOB', 'AGRAT', 'BUN', 'VLDL', 'LDL', 'NHDL', 'CH_HD', 'LD_HD']);
-    const rows = groups[dept].map(({ it, idx }) => {
-      const uCode = (it.code || (it.testId || '')).toUpperCase();
-      const calcTag = calcCodes.has(uCode) ? ' <span class="badge bg-ready" style="font-size:10px;">Auto-Calc</span>' : '';
-      return `
+    const rows = groups[dept].map(({ it, idx }) => `
       <tr>
-        <td><span class="code-tag">${uCode}</span> <strong>${it.name}</strong>${calcTag}</td>
+        <td><span class="code-tag">${it.code || (it.testId || '').toUpperCase()}</span> <strong>${it.name}</strong></td>
         <td><input type="text" id="resVal_${idx}" class="res-entry-box" value="${it.value || ''}" oninput="this.dataset.auto='0';autoFlagInput(${idx}, '${p.id}')" onkeydown="focusNextResultInput(event, ${idx})" /></td>
         <td>${it.unit || '-'}</td>
         <td>${getRefForGender(it, p.gender)}</td>
-        <td id="resFlagCell_${idx}">${renderFlagBadge(it.flag)}</td>
+        <td id="resFlagCell_${idx}">${it.flag ? `<span class="badge ${it.flag === 'H' ? 'bg-high' : 'bg-low'}">${it.flag === 'H' ? 'HIGH' : 'LOW'}</span>` : 'Normal'}</td>
       </tr>
-    `;
-    }).join('');
+    `).join('');
 
     const presetChips = DEPT_COMMENT_OPTIONS.map(opt =>
       `<button type="button" class="preset-chip" onclick="appendDeptCommentOption('${safeKey}', '${opt.replace(/'/g, "\\'")}')">+ ${opt}</button>`
@@ -3181,15 +3175,7 @@ function loadResultEditor(pid) {
     `<button type="button" class="preset-chip" onclick="appendResultRemarkOption('${opt.replace(/'/g, "\\'")}')">+ ${opt}</button>`
   ).join('');
 
-  const hasSampleWarn = (p.sampleIssue && p.sampleIssue !== 'OK') || /repeat|kharab|hemoly|clot|qns|insufficient/i.test(p.remarks || '');
-  const sampleWarnBanner = hasSampleWarn
-    ? `<div style="background:#fff7ed;border:1.5px solid #f97316;color:#9a3412;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;font-weight:700;">
-        ⚠️ SAMPLE ALERT (${p.sampleIssue || 'REPEAT'}): ${p.remarks || 'Sample repeat / re-collection flagged for this patient!'}
-      </div>`
-    : '';
-
   area.innerHTML = `
-    ${sampleWarnBanner}
     <div style="background:#f8fafc;padding:10px 14px;border-radius:8px;margin-bottom:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
       <div><strong>${p.name}</strong> (${p.age} / ${p.gender}) • Lab ID: <strong>${p.labId}</strong> • Centre: <strong>${p.centreCode || 'MAIN'}</strong></div>
       <div>Status: <span class="badge ${p.status === 'Verified' ? 'bg-verified' : 'bg-pending'}">${p.status}</span></div>
@@ -3206,7 +3192,6 @@ function loadResultEditor(pid) {
       <button class="btn btn-dark" onclick="jumpToPreview('${p.id}')">Preview Report</button>
     </div>
   `;
-  autoCalculateDerivedPanels(p);
 }
 
 function autoCalculateDerivedPanels(p) {
@@ -3339,13 +3324,6 @@ function saveResults(pid, verify) {
   if (isPccRole()) return;
   const p = state.patients.find(x => x.id === pid);
   if (!p) return;
-  if (verify) {
-    const curRem = (document.getElementById('resRemarks')?.value || p.remarks || '').trim();
-    const hasWarn = (p.sampleIssue && p.sampleIssue !== 'OK') || /repeat|kharab|hemoly|clot|qns|insufficient/i.test(curRem);
-    if (hasWarn && !confirm(`Warning: Is sample par "${p.sampleIssue || 'Repeat'}" remark laga hai (${curRem}). Kya aap phir bhi report Verify & Lock karna chahte hain?`)) {
-      return;
-    }
-  }
   autoCalculateDerivedPanels(p);
   p.items.forEach((it, idx) => {
     const val = document.getElementById('resVal_' + idx).value.trim();
@@ -4209,12 +4187,16 @@ async function syncCloudNow(silent) {
     }
     if (data && data.ok && Array.isArray(data.records)) {
       const map = new Map(state.patients.map(p => [p.id || p.labId, p]));
+      const justCreatedIds = new Set(window.__splJustCreatedIds || []);
       let addedOrUpdated = 0;
       data.records.forEach(r => {
         if (!r) return;
         const k = r.id || r.labId;
         if (!k) return;
         const prev = map.get(k);
+        if (justCreatedIds.has(k) && prev && !r.updatedAt) {
+          return;
+        }
         if (!prev || (r.updatedAt || '') >= (prev.updatedAt || '')) {
           map.set(k, r);
           addedOrUpdated++;
