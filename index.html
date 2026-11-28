@@ -400,8 +400,14 @@
           </div>
           <div class="form-row">
             <div>
-              <label>Referred By Doctor</label>
-              <input type="text" id="bkRef" value="Self" placeholder="Dr. Name / Self" />
+              <label>Referred By Doctor / Centre</label>
+              <div style="display:flex;gap:6px;">
+                <select id="bkRefSelect" style="flex:1;" onchange="onBookingRefSelect(this.value)">
+                  <option value="Self">Self</option>
+                </select>
+                <input type="text" id="bkRef" value="Self" style="width:125px;" placeholder="Dr. / Centre Name" />
+                <button type="button" class="btn btn-white btn-sm" onclick="quickAddDoctorFromBooking()" title="Naya Doctor add karein">+ Dr</button>
+              </div>
             </div>
             <div>
               <label>Collection Centre (Select or Type Code)</label>
@@ -958,6 +964,22 @@
     </table>
 
     <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:14px;">
+      <h4 style="font-size:13.5px;color:var(--primary);margin-bottom:8px;">Doctor Profiles (Referred By Doctor List)</h4>
+      <div class="form-row">
+        <div><label>Doctor Name *</label><input type="text" id="docAddName" placeholder="Dr. Aditya Saini" /></div>
+        <div><label>Degree / Clinic (Optional)</label><input type="text" id="docAddDegree" placeholder="MBBS, MD / Roorkee" /></div>
+        <div><label>Mobile (Optional)</label><input type="text" id="docAddPhone" placeholder="9876543210" /></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <button class="btn btn-primary btn-sm" onclick="addDoctorProfileEntry()">+ Add Doctor Profile</button>
+      </div>
+      <table>
+        <thead><tr><th>Doctor Name</th><th>Degree / Clinic</th><th>Mobile</th><th>Action</th></tr></thead>
+        <tbody id="docManageBody"></tbody>
+      </table>
+    </div>
+
+    <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:14px;">
       <h4 style="font-size:13.5px;color:var(--primary);margin-bottom:8px;">Role &amp; Google Sheets Cloud Sync</h4>
       <div class="form-row">
         <div><label>Google Apps Script Web App URL (.../exec)</label><input type="text" id="cfgCloudUrl" placeholder="https://script.google.com/macros/s/.../exec" /></div>
@@ -1048,7 +1070,13 @@ function doPost(e) {
       <div><label>Mobile</label><input type="text" id="editBkMobile" /></div>
     </div>
     <div class="form-row">
-      <div><label>Referred By</label><input type="text" id="editBkRef" /></div>
+      <div>
+        <label>Referred By Doctor / Centre</label>
+        <div style="display:flex;gap:5px;">
+          <select id="editBkRefSelect" style="flex:1;" onchange="if(this.value!=='CUSTOM') document.getElementById('editBkRef').value=this.value;"></select>
+          <input type="text" id="editBkRef" style="width:125px;" />
+        </div>
+      </div>
       <div><label>Collection Centre</label><input type="text" id="editBkCentre" /></div>
       <div><label>Date (Back-Date Allowed)</label><input type="date" id="editBkDate" /></div>
       <div><label>Time</label><input type="time" id="editBkTime" /></div>
@@ -1664,6 +1692,10 @@ let state = {
   centres: [
     { name: 'Balaji Pathology Lab', code: 'BG001', pin: '4829', commPct: 20 }
   ],
+  doctors: [
+    { id: 'doc_1', name: 'Dr. Aditya Saini', degree: 'MBBS, MD', phone: '' },
+    { id: 'doc_2', name: 'Dr. A. Verma', degree: 'MBBS', phone: '' }
+  ],
   tests: DEFAULT_TESTS,
   profiles: DEFAULT_PROFILES,
   patients: SAMPLE_PATIENTS,
@@ -1772,6 +1804,7 @@ function loadState() {
         state.settings.deptPageBreak = true;
       }
       if (Array.isArray(parsed.centres) && parsed.centres.length) state.centres = parsed.centres;
+      if (Array.isArray(parsed.doctors) && parsed.doctors.length) state.doctors = parsed.doctors;
       if (Array.isArray(parsed.tests) && parsed.tests.length) {
         state.tests = parsed.tests.map(t => Object.assign({ femaleRef: '', code: (t.code || t.id || '').toUpperCase() }, t));
       }
@@ -1909,6 +1942,9 @@ function buildDedicatedReportUrl(patient) {
     as: (patient.age || '') + '/' + (patient.gender || ''),
     id: patient.labId,
     dt: patient.date,
+    tm: patient.time || '',
+    st: patient.status || 'Pending',
+    cc: patient.centreCode || 'MAIN',
     rf: patient.refBy || 'Self',
     dr: state.settings.doc1 || 'Dr. Sanjeev Kumar, MBBS, (MD PATH) | Reg. No.-8799',
     dr2: state.settings.doc2 || '',
@@ -2010,6 +2046,105 @@ function discoverCentresFromPatients() {
   });
 }
 
+function getCentreDisplayNameByCode(code) {
+  const cCode = String(code || '').trim().toUpperCase();
+  if (!cCode || cCode === 'MAIN') return '';
+  const found = state.centres.find(c => String(c.code || '').trim().toUpperCase() === cCode);
+  return found ? `${found.name} (${found.code})` : cCode;
+}
+
+function populateDoctorDropdowns() {
+  const refSel = document.getElementById('bkRefSelect');
+  const editSel = document.getElementById('editBkRefSelect');
+  const opts = ['<option value="Self">Self</option>'];
+
+  // Add saved Doctor Profiles
+  (state.doctors || []).forEach(d => {
+    const label = d.degree ? `${d.name} (${d.degree})` : d.name;
+    opts.push(`<option value="${d.name}">${label}</option>`);
+  });
+
+  // Also include Collection Centres as selectable referral sources
+  (state.centres || []).forEach(c => {
+    const cLabel = `${c.name} (${c.code})`;
+    opts.push(`<option value="${cLabel}">Centre: ${cLabel}</option>`);
+  });
+
+  opts.push('<option value="CUSTOM">Other / Type Name...</option>');
+  const html = opts.join('');
+  if (refSel) {
+    const curVal = document.getElementById('bkRef')?.value || 'Self';
+    refSel.innerHTML = html;
+    refSel.value = Array.from(refSel.options).some(o => o.value === curVal) ? curVal : 'CUSTOM';
+  }
+  if (editSel) {
+    const curEditVal = document.getElementById('editBkRef')?.value || 'Self';
+    editSel.innerHTML = html;
+    editSel.value = Array.from(editSel.options).some(o => o.value === curEditVal) ? curEditVal : 'CUSTOM';
+  }
+}
+
+function onBookingRefSelect(val) {
+  const inp = document.getElementById('bkRef');
+  if (!inp) return;
+  if (val === 'CUSTOM') {
+    inp.value = '';
+    inp.focus();
+  } else {
+    inp.value = val;
+  }
+}
+
+function quickAddDoctorFromBooking() {
+  const dName = prompt('Doctor ka naam dalein (e.g. Dr. Aditya Saini):');
+  if (!dName || !dName.trim()) return;
+  const dDeg = prompt('Degree / Clinic (optional, e.g. MBBS, MD):') || '';
+  const cleanName = dName.trim();
+  state.doctors = (state.doctors || []).filter(d => d.name.toLowerCase() !== cleanName.toLowerCase());
+  state.doctors.push({ id: 'doc_' + Date.now(), name: cleanName, degree: dDeg.trim(), phone: '' });
+  saveState();
+  const refInp = document.getElementById('bkRef');
+  if (refInp) refInp.value = cleanName;
+  populateDoctorDropdowns();
+}
+
+function addDoctorProfileEntry() {
+  if (isPccRole()) return;
+  const name = document.getElementById('docAddName').value.trim();
+  const degree = document.getElementById('docAddDegree').value.trim();
+  const phone = document.getElementById('docAddPhone').value.trim();
+  if (!name) return alert('Doctor Name required.');
+  state.doctors = (state.doctors || []).filter(d => d.name.toLowerCase() !== name.toLowerCase());
+  state.doctors.push({ id: 'doc_' + Date.now(), name, degree, phone });
+  document.getElementById('docAddName').value = '';
+  document.getElementById('docAddDegree').value = '';
+  document.getElementById('docAddPhone').value = '';
+  saveState();
+}
+
+function deleteDoctorProfileEntry(id) {
+  if (isPccRole()) return;
+  state.doctors = (state.doctors || []).filter(d => d.id !== id);
+  saveState();
+}
+
+function renderDoctorManageTable() {
+  const tbody = document.getElementById('docManageBody');
+  if (!tbody) return;
+  if (!state.doctors || !state.doctors.length) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#64748b;">No doctor profiles added yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = state.doctors.map(d => `
+    <tr>
+      <td><strong>${d.name}</strong></td>
+      <td>${d.degree || '-'}</td>
+      <td>${d.phone || '-'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteDoctorProfileEntry('${d.id}')">Del</button></td>
+    </tr>
+  `).join('');
+}
+
 function populateBookingCentres() {
   const sel = document.getElementById('bkCentreSelect');
   const inp = document.getElementById('bkCentre');
@@ -2032,6 +2167,13 @@ function onBookingCentreSelect(val) {
   const inp = document.getElementById('bkCentre');
   if (val !== 'CUSTOM' && inp) {
     inp.value = val;
+    const cLabel = getCentreDisplayNameByCode(val);
+    const refInp = document.getElementById('bkRef');
+    if (refInp && (!refInp.value.trim() || refInp.value.trim() === 'Self' || refInp.dataset.autoCentre === '1')) {
+      refInp.value = cLabel || 'Self';
+      refInp.dataset.autoCentre = cLabel ? '1' : '0';
+      populateDoctorDropdowns();
+    }
   }
 }
 
@@ -2065,6 +2207,12 @@ function applyRoleRestrictions() {
     bkCentreInput.value = state.settings.centreCode || 'MAIN';
     bkCentreInput.disabled = true;
     bkCentreSel.disabled = true;
+    const ccLabel = getCentreDisplayNameByCode(state.settings.centreCode);
+    const refInp = document.getElementById('bkRef');
+    if (ccLabel && refInp && (!refInp.value.trim() || refInp.value.trim() === 'Self')) {
+      refInp.value = ccLabel;
+      refInp.dataset.autoCentre = '1';
+    }
     document.getElementById('wlCentreFilterWrap').style.display = 'none';
     const activeTab = document.querySelector('.tab-pane.active');
     if (activeTab && hideInPcc.includes(activeTab.id)) {
@@ -2126,8 +2274,10 @@ function applyThemeAndHeaders() {
 
   renderRemarkPresetChips();
   populateBookingCentres();
+  populateDoctorDropdowns();
   applyRoleRestrictions();
   renderCentreManageTable();
+  renderDoctorManageTable();
   refreshSigStampPreviews();
 }
 
@@ -2606,7 +2756,9 @@ function resetBookingForm() {
   document.getElementById('bkMobile').value = '';
   document.getElementById('bkName').value = '';
   document.getElementById('bkAge').value = '';
-  document.getElementById('bkRef').value = 'Self';
+  const defaultRefVal = isPccRole() ? (getCentreDisplayNameByCode(state.settings.centreCode) || 'Self') : 'Self';
+  document.getElementById('bkRef').value = defaultRefVal;
+  populateDoctorDropdowns();
   if (document.getElementById('bkSampleCollected')) document.getElementById('bkSampleCollected').value = 'Collected';
   document.getElementById('bkSampleIssue').value = 'OK';
   document.getElementById('bkRemarks').value = '';
@@ -2737,7 +2889,13 @@ async function saveBooking() {
     mobile: document.getElementById('bkMobile').value.trim(),
     name, age,
     gender,
-    refBy: document.getElementById('bkRef').value.trim() || 'Self',
+    refBy: (() => {
+      const rawRef = document.getElementById('bkRef').value.trim();
+      if ((!rawRef || rawRef === 'Self') && centreVal !== 'MAIN') {
+        return getCentreDisplayNameByCode(centreVal) || 'Self';
+      }
+      return rawRef || 'Self';
+    })(),
     centreCode: centreVal,
     total: Number(document.getElementById('bkTotal').value || 0),
     discount: Number(document.getElementById('bkDiscount').value || 0),
@@ -2981,15 +3139,20 @@ function loadResultEditor(pid) {
   Object.keys(groups).forEach((dept) => {
     const safeKey = encodeURIComponent(dept).replace(/%/g, '_');
     const curDeptCmt = getDeptComment(p, dept);
-    const rows = groups[dept].map(({ it, idx }) => `
+    const calcCodes = new Set(['MCV', 'MCH', 'MCHC', 'BILI', 'GLOB', 'AGRAT', 'BUN', 'VLDL', 'LDL', 'NHDL', 'CH_HD', 'LD_HD']);
+    const rows = groups[dept].map(({ it, idx }) => {
+      const uCode = (it.code || (it.testId || '')).toUpperCase();
+      const calcTag = calcCodes.has(uCode) ? ' <span class="badge bg-ready" style="font-size:10px;">Auto-Calc</span>' : '';
+      return `
       <tr>
-        <td><span class="code-tag">${it.code || (it.testId || '').toUpperCase()}</span> <strong>${it.name}</strong></td>
+        <td><span class="code-tag">${uCode}</span> <strong>${it.name}</strong>${calcTag}</td>
         <td><input type="text" id="resVal_${idx}" class="res-entry-box" value="${it.value || ''}" oninput="this.dataset.auto='0';autoFlagInput(${idx}, '${p.id}')" onkeydown="focusNextResultInput(event, ${idx})" /></td>
         <td>${it.unit || '-'}</td>
         <td>${getRefForGender(it, p.gender)}</td>
-        <td id="resFlagCell_${idx}">${it.flag ? `<span class="badge ${it.flag === 'H' ? 'bg-high' : 'bg-low'}">${it.flag === 'H' ? 'HIGH' : 'LOW'}</span>` : 'Normal'}</td>
+        <td id="resFlagCell_${idx}">${renderFlagBadge(it.flag)}</td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
 
     const presetChips = DEPT_COMMENT_OPTIONS.map(opt =>
       `<button type="button" class="preset-chip" onclick="appendDeptCommentOption('${safeKey}', '${opt.replace(/'/g, "\\'")}')">+ ${opt}</button>`
@@ -3018,7 +3181,15 @@ function loadResultEditor(pid) {
     `<button type="button" class="preset-chip" onclick="appendResultRemarkOption('${opt.replace(/'/g, "\\'")}')">+ ${opt}</button>`
   ).join('');
 
+  const hasSampleWarn = (p.sampleIssue && p.sampleIssue !== 'OK') || /repeat|kharab|hemoly|clot|qns|insufficient/i.test(p.remarks || '');
+  const sampleWarnBanner = hasSampleWarn
+    ? `<div style="background:#fff7ed;border:1.5px solid #f97316;color:#9a3412;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;font-weight:700;">
+        ⚠️ SAMPLE ALERT (${p.sampleIssue || 'REPEAT'}): ${p.remarks || 'Sample repeat / re-collection flagged for this patient!'}
+      </div>`
+    : '';
+
   area.innerHTML = `
+    ${sampleWarnBanner}
     <div style="background:#f8fafc;padding:10px 14px;border-radius:8px;margin-bottom:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
       <div><strong>${p.name}</strong> (${p.age} / ${p.gender}) • Lab ID: <strong>${p.labId}</strong> • Centre: <strong>${p.centreCode || 'MAIN'}</strong></div>
       <div>Status: <span class="badge ${p.status === 'Verified' ? 'bg-verified' : 'bg-pending'}">${p.status}</span></div>
@@ -3035,6 +3206,7 @@ function loadResultEditor(pid) {
       <button class="btn btn-dark" onclick="jumpToPreview('${p.id}')">Preview Report</button>
     </div>
   `;
+  autoCalculateDerivedPanels(p);
 }
 
 function autoCalculateDerivedPanels(p) {
@@ -3167,6 +3339,13 @@ function saveResults(pid, verify) {
   if (isPccRole()) return;
   const p = state.patients.find(x => x.id === pid);
   if (!p) return;
+  if (verify) {
+    const curRem = (document.getElementById('resRemarks')?.value || p.remarks || '').trim();
+    const hasWarn = (p.sampleIssue && p.sampleIssue !== 'OK') || /repeat|kharab|hemoly|clot|qns|insufficient/i.test(curRem);
+    if (hasWarn && !confirm(`Warning: Is sample par "${p.sampleIssue || 'Repeat'}" remark laga hai (${curRem}). Kya aap phir bhi report Verify & Lock karna chahte hain?`)) {
+      return;
+    }
+  }
   autoCalculateDerivedPanels(p);
   p.items.forEach((it, idx) => {
     const val = document.getElementById('resVal_' + idx).value.trim();
@@ -3334,6 +3513,7 @@ function openEditBookingModal(pid) {
   document.getElementById('editBkGender').value = p.gender || 'Male';
   document.getElementById('editBkMobile').value = p.mobile || '';
   document.getElementById('editBkRef').value = p.refBy || 'Self';
+  populateDoctorDropdowns();
   document.getElementById('editBkCentre').value = p.centreCode || 'MAIN';
   document.getElementById('editBkCentre').disabled = isPccRole();
   document.getElementById('editBkDate').value = p.date || new Date().toISOString().slice(0, 10);
