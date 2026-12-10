@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PathoCloud Pro Ultimate v34 — Enterprise LIMS</title>
+  <title>PathoCloud Pro Ultimate v35 — Enterprise LIMS</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -430,7 +430,7 @@
 
     <header class="topbar">
       <div>
-        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v34</h1>
+        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v35</h1>
         <small id="roleDesc" style="color:var(--muted);">Full system access: Culture Antibiogram, Descriptive Reports, Auto Stock Inventory, Patient Trends, Audit Log & Offline-Safe Crisp QR</small>
       </div>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -2452,8 +2452,10 @@
         ];
       }
 
-      const tpl = s._sharedLab?.tp || state.lhTemplate || "gradient";
-      const isWithoutHeader = (tpl === "without");
+      const rawTpl = s._sharedLab?.tp || state.lhTemplate || "gradient";
+      const isQrMode = document.body.classList.contains("qr-standalone-mode");
+      const tpl = (isQrMode && rawTpl === "without") ? "gradient" : rawTpl;
+      const isWithoutHeader = isQrMode ? false : (tpl === "without");
       const labName = String(s._sharedLab?.nm || state.lhName || "SMART PATHOLOGY LAB").toUpperCase();
       const labTag = String(s._sharedLab?.tg || state.lhTagline || "");
       const labAddr = String(s._sharedLab?.ad || state.lhAddress || "");
@@ -4221,26 +4223,33 @@
       const qrMode = document.getElementById("lhQrMode") ? document.getElementById("lhQrMode").value : "url";
 
       function buildUniqueQrForPanel(panelObj, pageNum) {
+        // Always include letterhead template in QR payload so scanning QR shows full letterhead + logo
+        const savedTpl = state.lhTemplate;
+        if (state.lhTemplate === "without") state.lhTemplate = "gradient";
+        let resultUrl = "";
         if (qrMode === "text") {
           const shortPanel = panelObj.name.split("(")[0].trim().slice(0, 16);
           const uniqueText = `${labName.slice(0, 20)} | ID:${s.code} | ${s.name} | ${shortPanel} | Page ${pageNum}/${totalPages} | ${s.status}`;
-          return MiniQR.toDataURL(uniqueText);
+          resultUrl = MiniQR.toDataURL(uniqueText);
+        } else if (qrMode === "url_short") {
+          resultUrl = MiniQR.toDataURL(`${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&lh=1`);
+        } else {
+          let compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, false);
+          let fullScanUrl = compactData
+            ? `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&lh=1&d=${compactData}`
+            : `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&lh=1`;
+          if (fullScanUrl.length > 1120) {
+            compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, true);
+            fullScanUrl = `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&lh=1&d=${compactData}`;
+          }
+          if (fullScanUrl.length <= 1120) {
+            resultUrl = MiniQR.toDataURL(fullScanUrl);
+          } else {
+            resultUrl = MiniQR.toDataURL(`${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&lh=1`);
+          }
         }
-        if (qrMode === "url_short") {
-          return MiniQR.toDataURL(`${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}`);
-        }
-        let compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, false);
-        let fullScanUrl = compactData
-          ? `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&d=${compactData}`
-          : `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}`;
-        if (fullScanUrl.length > 1120) {
-          compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, true);
-          fullScanUrl = `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&d=${compactData}`;
-        }
-        if (fullScanUrl.length <= 1120) {
-          return MiniQR.toDataURL(fullScanUrl);
-        }
-        return MiniQR.toDataURL(`${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}`);
+        state.lhTemplate = savedTpl;
+        return resultUrl;
       }
 
       const pageMode = document.getElementById("lhPageMode") ? document.getElementById("lhPageMode").value : "separate";
@@ -5028,10 +5037,24 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
           await syncWithCloud("pull");
         }
 
+        if (state.lhTemplate === "without" || !state.lhTemplate) {
+          state.lhTemplate = "gradient";
+        }
+        if (!state.logoImg) {
+          state.logoPreset = "microscope";
+          state.logoImg = SVG_PRESETS.microscope;
+        }
+        const matchedSample = state.samples.find(x => x.code === repCode) || state.samples[0];
         const sel = document.getElementById("printSampleSelect");
-        sel.innerHTML = `<option value="${esc(repCode)}">${esc(repCode)}</option>`;
-        sel.value = repCode;
+        if (matchedSample) {
+          sel.innerHTML = `<option value="${esc(matchedSample.code)}">${esc(matchedSample.code)} — ${esc(matchedSample.name)}</option>`;
+          sel.value = matchedSample.code;
+        } else {
+          sel.innerHTML = `<option value="${esc(repCode)}">${esc(repCode)}</option>`;
+          sel.value = repCode;
+        }
         openTab("reportPrint");
+        renderReportSheet();
         if (params.get("pdf") === "1") setTimeout(() => downloadCurrentReportPdf(), 450);
       }
     }
@@ -5046,7 +5069,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       checkLicenseLock();
       const visible = getVisibleSamples();
       const activeVisible = visible.filter(s => !s.cancelled);
-      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v34`;
+      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v35`;
       document.getElementById("brandInput").value = state.brand;
       document.getElementById("pinInput").value = state.pin || "1234";
       document.getElementById("cloudUrlInput").value = state.cloudUrl || "";
