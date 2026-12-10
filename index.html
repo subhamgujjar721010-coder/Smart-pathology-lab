@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PathoCloud Pro Ultimate v24 — Enterprise LIMS</title>
+  <title>PathoCloud Pro Ultimate v25 — Enterprise LIMS</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -35,29 +35,48 @@
     }
 
     #qrViewerBanner {
-      display: none !important;
+      display: none;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 12px 16px;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-radius: 8px;
+      margin-bottom: 10px;
     }
     body.qr-standalone-mode {
-      background: #ffffff;
+      background: #f8fafc;
       display: block;
     }
     body.qr-standalone-mode aside,
     body.qr-standalone-mode header.topbar,
     body.qr-standalone-mode section.stats,
     body.qr-standalone-mode #backupReminderBar,
-    body.qr-standalone-mode #qrViewerBanner,
-    body.qr-standalone-mode .no-print {
+    body.qr-standalone-mode section.panel:not(#reportPrint),
+    body.qr-standalone-mode #reportPrint > .no-print {
       display: none !important;
     }
+    body.qr-standalone-mode #qrViewerBanner {
+      display: flex !important;
+    }
     body.qr-standalone-mode main {
-      padding: 6px;
+      padding: 8px;
       width: 100%;
     }
     body.qr-standalone-mode #reportPrint {
+      display: block !important;
       border: none;
       padding: 0;
       margin: 0 auto;
+      background: transparent;
       box-shadow: none;
+    }
+    @media print {
+      body.qr-standalone-mode #qrViewerBanner {
+        display: none !important;
+      }
     }
 
     aside {
@@ -411,7 +430,7 @@
 
     <header class="topbar">
       <div>
-        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v24</h1>
+        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v25</h1>
         <small id="roleDesc" style="color:var(--muted);">Full system access: Culture Antibiogram, Descriptive Reports, Auto Stock Inventory, Patient Trends, Audit Log & Offline-Safe Crisp QR</small>
       </div>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -2357,21 +2376,21 @@
       return "https://smartpatholab.github.io/index.html";
     }
 
-    function encodeCompactPanelPayload(s, panelObj, pageNum, totalPages) {
+    function encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, stripNotes = false) {
       try {
         const mini = {
           c: s.code, dt: s.dateTime, n: s.name, as: s.ageSex, ph: s.phone,
-          rf: s.ref, rm: s.remark, sr: s.source, st: s.status, am: !!s.isAmended,
+          rf: s.ref, rm: stripNotes ? "" : s.remark, sr: s.source, st: s.status, am: !!s.isAmended,
           di: s.doctorIdx || 0,
           lab: {
-            nm: state.lhName, tg: state.lhTagline, ad: state.lhAddress,
-            rg: state.lhRegNo, tm: state.lhTiming, tc: state.lhTech,
-            cl: state.lhColor, ac: state.lhAccent, fb: state.lhFooterBar
+            nm: state.lhName, tg: stripNotes ? "" : state.lhTagline, ad: state.lhAddress,
+            rg: stripNotes ? "" : state.lhRegNo, tm: stripNotes ? "" : state.lhTiming, tc: state.lhTech,
+            cl: state.lhColor, ac: state.lhAccent, fb: stripNotes ? "" : state.lhFooterBar
           },
           doc: state.doctors[s.doctorIdx || 0] || state.doctors[0],
           p: (panelObj ? [panelObj] : s.panels).map(pn => ({
             nm: pn.name, dp: pn.dept, rt: pn.reportType || "numeric",
-            sp: pn.sampleType || "", mt: pn.method || "", nt: pn.note || "",
+            sp: pn.sampleType || "", mt: stripNotes ? "" : (pn.method || ""), nt: stripNotes ? "" : (pn.note || ""),
             rw: (pn.rows || []).filter(r => !r.isHeader).map(r => ({
               param: r.param, val: r.val, unit: r.unit, ref: r.ref
             })),
@@ -2783,6 +2802,9 @@
     }
 
     function openTab(tabId) {
+      if (document.body.classList.contains("qr-standalone-mode") && tabId !== "reportPrint") {
+        tabId = "reportPrint";
+      }
       document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
       document.querySelectorAll("section.panel").forEach(p => {
         p.classList.toggle("active", p.id === tabId);
@@ -4074,10 +4096,14 @@
         if (qrMode === "url_short") {
           return MiniQR.toDataURL(`${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}`);
         }
-        const compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages);
-        const fullScanUrl = compactData
+        let compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, false);
+        let fullScanUrl = compactData
           ? `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&d=${compactData}`
           : `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}`;
+        if (fullScanUrl.length > 1120) {
+          compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, true);
+          fullScanUrl = `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&d=${compactData}`;
+        }
         if (fullScanUrl.length <= 1120) {
           return MiniQR.toDataURL(fullScanUrl);
         }
@@ -4836,7 +4862,8 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
         document.querySelector("section.stats").style.display = "none";
         const topControls = document.querySelector("#reportPrint > .no-print");
         if (topControls) topControls.style.display = "none";
-        document.getElementById("qrViewerBanner").style.display = "none";
+        const qrBanner = document.getElementById("qrViewerBanner");
+        if (qrBanner) qrBanner.style.display = "flex";
 
         const encodedPayload = params.get("d");
         let decodedSample = encodedPayload ? decodeReportPayload(encodedPayload) : null;
@@ -4865,7 +4892,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
         sel.innerHTML = `<option value="${esc(repCode)}">${esc(repCode)}</option>`;
         sel.value = repCode;
         openTab("reportPrint");
-        if (params.get("pdf") === "1") setTimeout(() => window.print(), 400);
+        if (params.get("pdf") === "1") setTimeout(() => downloadCurrentReportPdf(), 450);
       }
     }
 
@@ -4879,7 +4906,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       checkLicenseLock();
       const visible = getVisibleSamples();
       const activeVisible = visible.filter(s => !s.cancelled);
-      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v24`;
+      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v25`;
       document.getElementById("brandInput").value = state.brand;
       document.getElementById("pinInput").value = state.pin || "1234";
       document.getElementById("cloudUrlInput").value = state.cloudUrl || "";
