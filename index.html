@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PathoCloud Pro Ultimate v36 — Enterprise LIMS</title>
+  <title>PathoCloud Pro Ultimate v38 — Enterprise LIMS</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -430,7 +430,7 @@
 
     <header class="topbar">
       <div>
-        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v36</h1>
+        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v38</h1>
         <small id="roleDesc" style="color:var(--muted);">Full system access: Culture Antibiogram, Descriptive Reports, Auto Stock Inventory, Patient Trends, Audit Log & Offline-Safe Crisp QR</small>
       </div>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -1171,6 +1171,25 @@
   </main>
 
   <script>
+
+    window.addEventListener("error", function(ev) {
+      var banner = document.getElementById("jsErrBanner");
+      if (!banner) {
+        banner = document.createElement("div");
+        banner.id = "jsErrBanner";
+        banner.style.cssText = "position:fixed;bottom:10px;right:10px;z-index:100000;background:#b91c1c;color:#fff;padding:10px 14px;border-radius:8px;font-size:12px;max-width:340px;box-shadow:0 4px 12px rgba(0,0,0,0.3);";
+        document.body.appendChild(banner);
+      }
+      banner.textContent = "JS Error: " + (ev.message || "Unknown error");
+    });
+
+
+    if (typeof window.structuredClone !== "function") {
+      window.structuredClone = function(obj) {
+        return obj === undefined ? undefined : JSON.parse(JSON.stringify(obj));
+      };
+    }
+
     const STORAGE_KEY = "pathocloud_pro_ultimate_v19_clean";
 
     function generateCode39Svg(text) {
@@ -2419,7 +2438,7 @@
 
     function buildPatientReportPdfBlob(s) {
       function pdfEsc(str) {
-        return String(str ?? "")
+        return String(str === undefined || str === null ? "" : str)
           .replace(/[^ -~]/g, " ")
           .replace(/\\/g, "\\\\")
           .replace(/\(/g, "\\(")
@@ -2429,7 +2448,7 @@
         return "BT /" + font + " " + size + " Tf " + Number(x).toFixed(1) + " " + Number(y).toFixed(1) + " Td (" + pdfEsc(text) + ") Tj ET";
       }
       function wrapText(str, maxChars) {
-        const words = String(str ?? "").split(/\s+/);
+        const words = String(str === undefined || str === null ? "" : str).split(/\s+/);
         const lines = [];
         let cur = "";
         words.forEach(w => {
@@ -2450,24 +2469,26 @@
         ];
       }
 
-      const rawTpl = s._sharedLab?.tp || state.lhTemplate || "gradient";
+      const shLab = (s && s._sharedLab) ? s._sharedLab : {};
+      const shDoc = (s && s._sharedDoc) ? s._sharedDoc : null;
+      const rawTpl = shLab.tp || state.lhTemplate || "gradient";
       const isQrMode = document.body.classList.contains("qr-standalone-mode");
       const tpl = (isQrMode && rawTpl === "without") ? "gradient" : rawTpl;
       const isWithoutHeader = isQrMode ? false : (tpl === "without");
 
-      const labName = String(s._sharedLab?.nm || state.lhName || "SMART PATHOLOGY LAB").toUpperCase();
-      const labTag = String(s._sharedLab?.tg || state.lhTagline || "");
-      const labAddr = String(s._sharedLab?.ad || state.lhAddress || "");
-      const labReg = String(s._sharedLab?.rg || state.lhRegNo || "");
-      const docObj = s._sharedDoc || state.doctors[s.doctorIdx || 0] || state.doctors[0] || { name: "Dr. A. K. Sharma, MD (Pathology)", reg: "Consultant Pathologist | Reg: UKMC-2019" };
-      const techLine = String(s._sharedLab?.tc || state.lhTech || "Checked By: Lab Technologist (DMLT / BMLT)");
-      const footerBar = String(s._sharedLab?.fb || state.lhFooterBar || "");
+      const labName = String(shLab.nm || state.lhName || "SMART PATHOLOGY LAB").toUpperCase();
+      const labTag = String(shLab.tg || state.lhTagline || "");
+      const labAddr = String(shLab.ad || state.lhAddress || "");
+      const labReg = String(shLab.rg || state.lhRegNo || "");
+      const docObj = shDoc || state.doctors[(s && s.doctorIdx) || 0] || state.doctors[0] || { name: "Dr. A. K. Sharma, MD (Pathology)", reg: "Consultant Pathologist | Reg: UKMC-2019" };
+      const techLine = String(shLab.tc || state.lhTech || "Checked By: Lab Technologist (DMLT / BMLT)");
+      const footerBar = String(shLab.fb || state.lhFooterBar || "");
       const targetBase = getResolvedPortalBase();
-      const [r1, g1, b1] = hexToRgb01(s._sharedLab?.cl || state.lhColor || "#0f766e");
+      const [r1, g1, b1] = hexToRgb01(shLab.cl || state.lhColor || "#0f766e");
       const primaryFill = r1 + " " + g1 + " " + b1 + " rg";
       const primaryStroke = r1 + " " + g1 + " " + b1 + " RG";
 
-      const pageStreams = s.panels.map((panel, pIdx) => {
+      const pageStreams = (s.panels || []).map((panel, pIdx) => {
         const ops = [];
 
         if (!isWithoutHeader) {
@@ -2527,7 +2548,7 @@
         ops.push(tAt("F2", 8.2, 42, 701, "Age / Gender:"));
         ops.push(tAt("F1", 8.2, 104, 701, String(s.ageSex || "-").slice(0, 24)));
         ops.push(tAt("F2", 8.2, 305, 701, "Sample Type:"));
-        ops.push(tAt("F1", 8.2, 385, 701, String(panel.sampleType || "Blood / Serum").slice(0, 24)));
+        ops.push(tAt("F1", 8.2, 385, 701, String((panel && panel.sampleType) || "Blood / Serum").slice(0, 24)));
 
         ops.push(tAt("F2", 8.2, 42, 687, "Referred By:"));
         ops.push(tAt("F1", 8.2, 104, 687, String(s.ref || "-").slice(0, 26)));
@@ -2540,15 +2561,15 @@
         ops.push(tAt("F1", 8.2, 385, 673, new Date().toLocaleDateString("en-IN")));
 
         ops.push(primaryFill + " 36 635 523 20 re f");
-        const bannerTitle = (panel.dept + " - " + panel.name).toUpperCase().slice(0, 82);
+        const bannerTitle = ((panel && panel.dept) || "") + " - " + ((panel && panel.name) || "");
         ops.push("1 1 1 rg");
-        ops.push(tAt("F2", 9, 44, 642, bannerTitle));
+        ops.push(tAt("F2", 9, 44, 642, bannerTitle.toUpperCase().slice(0, 82)));
 
         let y = 618;
 
-        const rType = panel.reportType || "numeric";
+        const rType = (panel && panel.reportType) || "numeric";
         if (rType === "culture") {
-          const cd = panel.cultureData || { specimen: "-", organism: "No Growth", colony: "-", abx: [] };
+          const cd = (panel && panel.cultureData) || { specimen: "-", organism: "No Growth", colony: "-", abx: [] };
           ops.push("0.059 0.090 0.165 rg");
           ops.push(tAt("F2", 8.8, 38, y, "Specimen: " + cd.specimen)); y -= 13;
           ops.push(primaryFill);
@@ -2568,7 +2589,7 @@
             });
           }
         } else if (rType === "narrative") {
-          const lines = String(panel.narrativeText || "").split("\n");
+          const lines = String((panel && panel.narrativeText) || "").split("\n");
           lines.forEach(ln => {
             wrapText(ln, 94).forEach(wl => {
               if (y < 145) return;
@@ -2619,7 +2640,7 @@
           });
         }
 
-        if (panel.note && y > 136) {
+        if (panel && panel.note && y > 136) {
           y -= 5;
           ops.push(primaryFill);
           ops.push(tAt("F2", 7.8, 38, y, "Clinical Interpretation / Comment:"));
@@ -5023,7 +5044,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       checkLicenseLock();
       const visible = getVisibleSamples();
       const activeVisible = visible.filter(s => !s.cancelled);
-      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v36`;
+      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v38`;
       document.getElementById("brandInput").value = state.brand;
       document.getElementById("pinInput").value = state.pin || "1234";
       document.getElementById("cloudUrlInput").value = state.cloudUrl || "";
