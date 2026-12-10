@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PathoCloud Pro Ultimate v23 — Enterprise LIMS</title>
+  <title>PathoCloud Pro Ultimate v24 — Enterprise LIMS</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -35,8 +35,29 @@
     }
 
     #qrViewerBanner {
-      display: none; background: #0f172a; color: #fff; padding: 12px 18px;
-      justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      display: none !important;
+    }
+    body.qr-standalone-mode {
+      background: #ffffff;
+      display: block;
+    }
+    body.qr-standalone-mode aside,
+    body.qr-standalone-mode header.topbar,
+    body.qr-standalone-mode section.stats,
+    body.qr-standalone-mode #backupReminderBar,
+    body.qr-standalone-mode #qrViewerBanner,
+    body.qr-standalone-mode .no-print {
+      display: none !important;
+    }
+    body.qr-standalone-mode main {
+      padding: 6px;
+      width: 100%;
+    }
+    body.qr-standalone-mode #reportPrint {
+      border: none;
+      padding: 0;
+      margin: 0 auto;
+      box-shadow: none;
     }
 
     aside {
@@ -332,6 +353,11 @@
   </style>
 </head>
 <body>
+  <script>
+    if (new URLSearchParams(window.location.search).has("report")) {
+      document.body.classList.add("qr-standalone-mode");
+    }
+  </script>
   <div id="lockScreen">
     <div class="lock-card">
       <h3 style="margin-bottom:6px;">PathoCloud Pro Locked</h3>
@@ -385,7 +411,7 @@
 
     <header class="topbar">
       <div>
-        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v23</h1>
+        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v24</h1>
         <small id="roleDesc" style="color:var(--muted);">Full system access: Culture Antibiogram, Descriptive Reports, Auto Stock Inventory, Patient Trends, Audit Log & Offline-Safe Crisp QR</small>
       </div>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -4804,12 +4830,13 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       }
       const repCode = params.get("report");
       if (repCode) {
+        document.body.classList.add("qr-standalone-mode");
         document.getElementById("appSidebar").style.display = "none";
         document.querySelector("header.topbar").style.display = "none";
         document.querySelector("section.stats").style.display = "none";
         const topControls = document.querySelector("#reportPrint > .no-print");
         if (topControls) topControls.style.display = "none";
-        document.getElementById("qrViewerBanner").style.display = "flex";
+        document.getElementById("qrViewerBanner").style.display = "none";
 
         const encodedPayload = params.get("d");
         let decodedSample = encodedPayload ? decodeReportPayload(encodedPayload) : null;
@@ -4852,7 +4879,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       checkLicenseLock();
       const visible = getVisibleSamples();
       const activeVisible = visible.filter(s => !s.cancelled);
-      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v23`;
+      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v24`;
       document.getElementById("brandInput").value = state.brand;
       document.getElementById("pinInput").value = state.pin || "1234";
       document.getElementById("cloudUrlInput").value = state.cloudUrl || "";
