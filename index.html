@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PathoCloud Pro Ultimate v30 — Enterprise LIMS</title>
+  <title>PathoCloud Pro Ultimate v31 — Enterprise LIMS</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -430,7 +430,7 @@
 
     <header class="topbar">
       <div>
-        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v30</h1>
+        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v31</h1>
         <small id="roleDesc" style="color:var(--muted);">Full system access: Culture Antibiogram, Descriptive Reports, Auto Stock Inventory, Patient Trends, Audit Log & Offline-Safe Crisp QR</small>
       </div>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -2438,7 +2438,6 @@
         return lines.length ? lines : [""];
       }
 
-      // Helper: convert any image dataURL / SVG URL (logo, NABL, signature, stamp) into crisp JPEG XObject for PDF
       function imageUrlToPdfJpeg(url, maxW, maxH, bgRgb) {
         return new Promise((resolve) => {
           if (!url) return resolve(null);
@@ -2455,15 +2454,10 @@
               canvas.width = cw;
               canvas.height = ch;
               const ctx = canvas.getContext("2d");
-              if (bgRgb) {
-                ctx.fillStyle = bgRgb;
-                ctx.fillRect(0, 0, cw, ch);
-              } else {
-                ctx.fillStyle = "#ffffff";
-                ctx.fillRect(0, 0, cw, ch);
-              }
+              ctx.fillStyle = bgRgb || "#ffffff";
+              ctx.fillRect(0, 0, cw, ch);
               ctx.drawImage(img, 0, 0, cw, ch);
-              const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.92);
+              const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.9);
               const b64 = jpegDataUrl.split(",")[1];
               const bin = atob(b64);
               const bytes = new Uint8Array(bin.length);
@@ -2480,7 +2474,7 @@
 
       function hexToRgb01(hex) {
         const m = String(hex || "#0f766e").replace("#", "");
-        if (m.length !== 6) return [0.06, 0.46, 0.43];
+        if (m.length !== 6) return ["0.059", "0.463", "0.431"];
         return [
           (parseInt(m.slice(0, 2), 16) / 255).toFixed(3),
           (parseInt(m.slice(2, 4), 16) / 255).toFixed(3),
@@ -2534,9 +2528,9 @@
             }
 
             const rightLimitX = nablJpg ? 404 : 444;
-            const maxCharsLine = Math.floor((rightLimitX - textStartX) / 4.2);
+            const maxCharsLine = Math.max(24, Math.floor((rightLimitX - textStartX) / 4.2));
 
-            ops.push("1 1 1 rg BT /F2 13.5 Tf " + textStartX + " 786 Td (" + pdfEsc(labName.slice(0, Math.floor((rightLimitX - textStartX) / 7.2))) + ") Tj ET");
+            ops.push("1 1 1 rg BT /F2 13.5 Tf " + textStartX + " 786 Td (" + pdfEsc(labName.slice(0, Math.max(16, Math.floor((rightLimitX - textStartX) / 7.2)))) + ") Tj ET");
             ops.push("0.92 0.98 0.97 rg BT /F1 7.6 Tf " + textStartX + " 773 Td (" + pdfEsc(labTag.slice(0, maxCharsLine)) + ") Tj ET");
             ops.push("0.92 0.98 0.97 rg BT /F1 7.6 Tf " + textStartX + " 761 Td (" + pdfEsc(labAddr.slice(0, maxCharsLine)) + ") Tj ET");
             ops.push("0.88 0.98 0.95 rg BT /F2 7.3 Tf " + textStartX + " 749 Td (" + pdfEsc(labReg.slice(0, maxCharsLine)) + ") Tj ET");
@@ -2552,14 +2546,13 @@
               ops.push("0.08 0.14 0.24 rg BT /F2 6.2 Tf 418 761 Td (ISO) Tj ET");
             }
 
-            // Right Meta Box (x: 450..553)
             ops.push("1 1 1 RG 0.6 w 450 747 103 46 re S");
             ops.push("1 1 1 rg BT /F2 7.8 Tf 455 782 Td (Lab ID: " + pdfEsc(String(s.code || "").slice(0, 13)) + ") Tj ET");
             ops.push("1 1 1 rg BT /F1 7.6 Tf 455 770 Td (Status: " + pdfEsc(String(s.status || "").slice(0, 13)) + ") Tj ET");
             ops.push("1 1 1 rg BT /F1 7.6 Tf 455 758 Td (Page: " + (pIdx + 1) + " of " + s.panels.length + ") Tj ET");
           }
 
-          // 2. Patient Details Box (y: 660 to 728)
+          // 2. Patient Details Box
           ops.push("0.58 0.64 0.72 RG 1 w 36 660 523 68 re S");
           ops.push("0.06 0.09 0.16 rg");
           ops.push("BT /F2 8.2 Tf 42 716 Td (Patient Name:) Tj /F1 8.2 Tf 104 716 Td (" + pdfEsc(String(s.name || "-").slice(0, 26)) + ") Tj ET");
@@ -2580,7 +2573,6 @@
           ops.push("1 1 1 rg BT /F2 9 Tf 44 641 Td (" + pdfEsc(bannerTitle) + ") Tj ET");
 
           let y = 620;
-          // Top panel method line removed per user request
 
           // 4. Investigation Table
           const rType = panel.reportType || "numeric";
@@ -2651,7 +2643,7 @@
             });
           }
 
-          // 5. Footer: QR Code + Technician + Uploaded Doctor Signature & Stamp
+          // 5. Footer: QR Code + Technician + Signature & Stamp
           ops.push("0.8 0.84 0.88 RG 0.8 w 36 118 m 559 118 l S");
 
           const qrUrl = `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pIdx + 1}`;
@@ -2695,54 +2687,39 @@
           return ops.join("\n");
         });
 
-        // Assemble binary PDF with embedded JPEG XObjects
-        const chunks = [];
-        let byteLen = 0;
-        const offsets = [0];
+        // Build PDF objects cleanly using a list of objects so offsets are exact
         const enc = new TextEncoder();
+        const rawObjs = []; // each item: { id, parts: [Uint8Array or string] }
 
-        function pushStr(str) {
-          const b = enc.encode(str);
-          chunks.push(b);
-          byteLen += b.length;
-        }
-        function pushBytes(u8) {
-          chunks.push(u8);
-          byteLen += u8.length;
-        }
-
-        let objCount = 0;
-        function beginObj() {
-          objCount++;
-          offsets[objCount] = byteLen;
-          pushStr(`${objCount} 0 obj\n`);
-          return objCount;
-        }
-        function endObj() {
-          pushStr("\nendobj\n");
-        }
-
-        pushStr("%PDF-1.4\n");
-        const catalogId = beginObj(); pushStr("<< /Type /Catalog /Pages 2 0 R >>"); endObj();
-        const pagesPlaceholder = "<< /Type /Pages /Kids [] /Count 0 >>".padEnd(240, " "); const pagesId = beginObj(); pushStr(pagesPlaceholder); endObj();
-        const font1Id = beginObj(); pushStr("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"); endObj();
-        const font2Id = beginObj(); pushStr("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"); endObj();
-
-        function embedJpegObj(jpg) {
-          if (!jpg) return null;
-          const id = beginObj();
-          pushStr(`<< /Type /XObject /Subtype /Image /Width ${jpg.width} /Height ${jpg.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.bytes.length} >>\nstream\n`);
-          pushBytes(jpg.bytes);
-          pushStr("\nendstream");
-          endObj();
+        function makeObj(partsList) {
+          const id = rawObjs.length + 1;
+          const u8Parts = partsList.map(p => typeof p === "string" ? enc.encode(p) : p);
+          rawObjs.push({ id, parts: u8Parts });
           return id;
         }
 
-        const logoObjId = embedJpegObj(logoJpg);
-        const nablObjId = embedJpegObj(nablJpg);
-        const bannerObjId = embedJpegObj(bannerJpg);
-        const sigObjId = embedJpegObj(sigJpg);
-        const stampObjId = embedJpegObj(stampJpg);
+        const catalogId = makeObj(["<< /Type /Catalog /Pages 2 0 R >>"]);
+        const pagesId = makeObj(["<< /Type /Pages /Kids [] /Count 0 >>"]); // placeholder, replaced below
+        const font1Id = makeObj(["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]);
+        const font2Id = makeObj(["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"]);
+
+        function makeJpegObj(jpg) {
+          if (!jpg || !jpg.bytes || !jpg.bytes.length) return null;
+          return makeObj([
+            `<< /Type /XObject /Subtype /Image /Width ${jpg.width} /Height ${jpg.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.bytes.length} >>
+stream
+`,
+            jpg.bytes,
+            "
+endstream"
+          ]);
+        }
+
+        const logoObjId = makeJpegObj(logoJpg);
+        const nablObjId = makeJpegObj(nablJpg);
+        const bannerObjId = makeJpegObj(bannerJpg);
+        const sigObjId = makeJpegObj(sigJpg);
+        const stampObjId = makeJpegObj(stampJpg);
 
         const xobjEntries = [];
         if (logoObjId) xobjEntries.push(`/ImLogo ${logoObjId} 0 R`);
@@ -2755,34 +2732,73 @@
         const pageIds = [];
         pageStreams.forEach(stream => {
           const streamBytes = enc.encode(stream);
-          const contentId = beginObj();
-          pushStr(`<< /Length ${streamBytes.length} >>\nstream\n`);
-          pushBytes(streamBytes);
-          pushStr("\nendstream");
-          endObj();
-
-          const pId = beginObj();
-          pushStr(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${font1Id} 0 R /F2 ${font2Id} 0 R >> ${xobjDict} >> /Contents ${contentId} 0 R >>`);
-          endObj();
+          const contentId = makeObj([
+            `<< /Length ${streamBytes.length} >>
+stream
+`,
+            streamBytes,
+            "
+endstream"
+          ]);
+          const pId = makeObj([
+            `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${font1Id} 0 R /F2 ${font2Id} 0 R >> ${xobjDict} >> /Contents ${contentId} 0 R >>`
+          ]);
           pageIds.push(pId);
         });
 
-        // Patch Pages object placeholder with actual Kids list by appending updated object or keeping fixed width
-        const xrefStart = byteLen;
-        pushStr(`xref\n0 ${objCount + 1}\n0000000000 65535 f \n`);
-        for (let i = 1; i <= objCount; i++) {
-          pushStr(String(offsets[i]).padStart(10, "0") + " 00000 n \n");
-        }
-        pushStr(`trailer\n<< /Size ${objCount + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+        // Set real Pages dictionary
+        rawObjs[pagesId - 1].parts = [
+          enc.encode(`<< /Type /Pages /Kids [${pageIds.map(id => id + " 0 R").join(" ")}] /Count ${pageIds.length} >>`)
+        ];
 
-        // Replace placeholder Pages dict in chunks[2] with padded exact-length string so offsets stay 100% valid!
-        const kidsStr = `<< /Type /Pages /Kids [${pageIds.map(id => id + " 0 R").join(" ")}] /Count ${pageIds.length} >>`;
-        chunks[2] = enc.encode(kidsStr.padEnd(240, " "));
-        // Recompute offsets cleanly
-        let running = 0;
-        const outBuf = new Uint8Array(chunks.reduce((acc, c) => acc + c.length, 0));
-        chunks.forEach(c => { outBuf.set(c, running); running += c.length; });
-        return new Blob([outBuf], { type: "application/pdf" });
+        // Compute exact byte offsets
+        const headerBytes = enc.encode("%PDF-1.4
+");
+        const finalParts = [headerBytes];
+        let pos = headerBytes.length;
+        const offsets = new Array(rawObjs.length + 1).fill(0);
+
+        for (const obj of rawObjs) {
+          offsets[obj.id] = pos;
+          const prefix = enc.encode(`${obj.id} 0 obj
+`);
+          const suffix = enc.encode("
+endobj
+");
+          finalParts.push(prefix);
+          pos += prefix.length;
+          for (const part of obj.parts) {
+            finalParts.push(part);
+            pos += part.length;
+          }
+          finalParts.push(suffix);
+          pos += suffix.length;
+        }
+
+        const xrefStart = pos;
+        let xrefStr = `xref
+0 ${rawObjs.length + 1}
+0000000000 65535 f 
+`;
+        for (let i = 1; i <= rawObjs.length; i++) {
+          xrefStr += String(offsets[i]).padStart(10, "0") + " 00000 n 
+";
+        }
+        xrefStr += `trailer
+<< /Size ${rawObjs.length + 1} /Root ${catalogId} 0 R >>
+startxref
+${xrefStart}
+%%EOF`;
+        finalParts.push(enc.encode(xrefStr));
+
+        const totalBytes = finalParts.reduce((sum, b) => sum + b.length, 0);
+        const pdfOut = new Uint8Array(totalBytes);
+        let cursor = 0;
+        for (const b of finalParts) {
+          pdfOut.set(b, cursor);
+          cursor += b.length;
+        }
+        return new Blob([pdfOut], { type: "application/pdf" });
       })();
     }
 
@@ -5093,7 +5109,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       checkLicenseLock();
       const visible = getVisibleSamples();
       const activeVisible = visible.filter(s => !s.cancelled);
-      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v30`;
+      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v31`;
       document.getElementById("brandInput").value = state.brand;
       document.getElementById("pinInput").value = state.pin || "1234";
       document.getElementById("cloudUrlInput").value = state.cloudUrl || "";
