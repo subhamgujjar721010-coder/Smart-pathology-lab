@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PathoCloud Pro Ultimate v38 — Enterprise LIMS</title>
+  <title>PathoCloud Pro Ultimate v39 — Enterprise LIMS</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -430,7 +430,7 @@
 
     <header class="topbar">
       <div>
-        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v38</h1>
+        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v39</h1>
         <small id="roleDesc" style="color:var(--muted);">Full system access: Culture Antibiogram, Descriptive Reports, Auto Stock Inventory, Patient Trends, Audit Log & Offline-Safe Crisp QR</small>
       </div>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -2469,10 +2469,10 @@
         ];
       }
 
+      const isQrMode = document.body.classList.contains("qr-standalone-mode");
       const shLab = (s && s._sharedLab) ? s._sharedLab : {};
       const shDoc = (s && s._sharedDoc) ? s._sharedDoc : null;
       const rawTpl = shLab.tp || state.lhTemplate || "gradient";
-      const isQrMode = document.body.classList.contains("qr-standalone-mode");
       const tpl = (isQrMode && rawTpl === "without") ? "gradient" : rawTpl;
       const isWithoutHeader = isQrMode ? false : (tpl === "without");
 
@@ -2488,9 +2488,12 @@
       const primaryFill = r1 + " " + g1 + " " + b1 + " rg";
       const primaryStroke = r1 + " " + g1 + " " + b1 + " RG";
 
-      const pageStreams = (s.panels || []).map((panel, pIdx) => {
+      const panelsList = (s && Array.isArray(s.panels) && s.panels.length) ? s.panels : [{ name: "REPORT", dept: "DIAGNOSTICS", reportType: "numeric", rows: [] }];
+
+      const pageStreams = panelsList.map((panel, pIdx) => {
         const ops = [];
 
+        // 1. Letterhead Header Box (omitted in main app Pre-Printed / Without Header mode, always shown in QR mode)
         if (!isWithoutHeader) {
           ops.push(primaryFill + " 36 734 523 72 re f");
 
@@ -2535,9 +2538,10 @@
           ops.push("1 1 1 rg");
           ops.push(tAt("F2", 7.8, 451, 782, "Lab ID: " + String(s.code || "").slice(0, 13)));
           ops.push(tAt("F1", 7.6, 451, 770, "Status: " + String(s.status || "").slice(0, 13)));
-          ops.push(tAt("F1", 7.6, 451, 758, "Page: " + (pIdx + 1) + " of " + s.panels.length));
+          ops.push(tAt("F1", 7.6, 451, 758, "Page: " + (pIdx + 1) + " of " + panelsList.length));
         }
 
+        // 2. Patient Details Box
         ops.push("0.58 0.64 0.72 RG 1 w 36 662 523 66 re S");
         ops.push("0.059 0.090 0.165 rg");
         ops.push(tAt("F2", 8.2, 42, 715, "Patient Name:"));
@@ -2560,6 +2564,7 @@
         ops.push(tAt("F2", 8.2, 305, 673, "Reported On:"));
         ops.push(tAt("F1", 8.2, 385, 673, new Date().toLocaleDateString("en-IN")));
 
+        // 3. Department & Panel Banner
         ops.push(primaryFill + " 36 635 523 20 re f");
         const bannerTitle = ((panel && panel.dept) || "") + " - " + ((panel && panel.name) || "");
         ops.push("1 1 1 rg");
@@ -2567,6 +2572,7 @@
 
         let y = 618;
 
+        // 4. Investigation Table — compact vertical step so CBC & every panel fit on 1 page
         const rType = (panel && panel.reportType) || "numeric";
         if (rType === "culture") {
           const cd = (panel && panel.cultureData) || { specimen: "-", organism: "No Growth", colony: "-", abx: [] };
@@ -2611,11 +2617,11 @@
           y -= 14.5;
 
           const rows = getRowsFromObj(panel);
-          const rowStep = rows.length > 16 ? 12.2 : 14.5;
-          const rowFont = rows.length > 18 ? "7.5" : "8";
+          const rowStep = rows.length > 16 ? 12.0 : 14.5;
+          const rowFont = rows.length > 18 ? "7.4" : "8";
 
           rows.forEach(r => {
-            if (y < 142) return;
+            if (y < 138) return;
             if (r.isHeader) {
               ops.push("0.94 0.96 0.98 rg 36 " + (y - 2.5) + " 523 " + (rowStep - 0.5).toFixed(1) + " re f");
               ops.push("0.059 0.090 0.165 rg");
@@ -2640,14 +2646,14 @@
           });
         }
 
-        if (panel && panel.note && y > 136) {
+        if (panel && panel.note && y > 134) {
           y -= 5;
           ops.push(primaryFill);
           ops.push(tAt("F2", 7.8, 38, y, "Clinical Interpretation / Comment:"));
           y -= 10;
           panel.note.split("\n").forEach(rawLine => {
             wrapText(rawLine, 102).forEach(nl => {
-              if (y < 123) return;
+              if (y < 122) return;
               ops.push("0.2 0.25 0.33 rg");
               ops.push(tAt("F1", 7.3, 38, y, nl));
               y -= 9.5;
@@ -2655,6 +2661,7 @@
           });
         }
 
+        // 5. Footer: QR Code + Technician + Signature & Stamp
         ops.push("0.8 0.84 0.88 RG 0.8 w 36 116 m 559 116 l S");
 
         const qrUrl = targetBase + "?report=" + encodeURIComponent(s.code) + "&p=" + (pIdx + 1) + "&lh=1";
@@ -2692,7 +2699,7 @@
         ops.push("0.39 0.45 0.54 rg");
         ops.push(tAt("F1", 7.2, 385, 65, (docObj.reg || "").slice(0, 42)));
 
-        if (pIdx === s.panels.length - 1) {
+        if (pIdx === panelsList.length - 1) {
           ops.push("0.059 0.090 0.165 rg");
           ops.push(tAt("F2", 7.5, 255, 52, "*** END OF REPORT ***"));
         }
@@ -4211,7 +4218,8 @@
         return;
       }
 
-      const tpl = state.lhTemplate || "gradient";
+      const _rawTpl = state.lhTemplate || "gradient";
+      const tpl = (document.body.classList.contains("qr-standalone-mode") && _rawTpl === "without") ? "gradient" : _rawTpl;
       const labName = state.lhName || "SMART PATHOLOGY LAB";
       const tag = state.lhTagline || "";
       const addr = state.lhAddress || "";
@@ -5044,7 +5052,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       checkLicenseLock();
       const visible = getVisibleSamples();
       const activeVisible = visible.filter(s => !s.cancelled);
-      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v38`;
+      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v39`;
       document.getElementById("brandInput").value = state.brand;
       document.getElementById("pinInput").value = state.pin || "1234";
       document.getElementById("cloudUrlInput").value = state.cloudUrl || "";
