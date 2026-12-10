@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PathoCloud Pro Ultimate v29 — Enterprise LIMS</title>
+  <title>PathoCloud Pro Ultimate v30 — Enterprise LIMS</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -430,7 +430,7 @@
 
     <header class="topbar">
       <div>
-        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v29</h1>
+        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v30</h1>
         <small id="roleDesc" style="color:var(--muted);">Full system access: Culture Antibiogram, Descriptive Reports, Auto Stock Inventory, Patient Trends, Audit Log & Offline-Safe Crisp QR</small>
       </div>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -2519,12 +2519,17 @@
             ops.push(`${primaryFill} 36 734 523 72 re f`);
 
             let textStartX = 46;
-            if (logoJpg) {
-              // Crisp white rounded card behind Lab Logo + actual embedded Logo Image
+            if (state.logoPreset !== "none") {
               ops.push("1 1 1 rg 43 747 46 46 re f");
-              const lx = 43 + (46 - logoJpg.drawW) / 2;
-              const ly = 747 + (46 - logoJpg.drawH) / 2;
-              ops.push(`q ${logoJpg.drawW.toFixed(1)} 0 0 ${logoJpg.drawH.toFixed(1)} ${lx.toFixed(1)} ${ly.toFixed(1)} cm /ImLogo Do Q`);
+              ops.push(`${primaryStroke} 1.4 w 43 747 46 46 re S`);
+              if (logoJpg) {
+                const lx = 43 + (46 - logoJpg.drawW) / 2;
+                const ly = 747 + (46 - logoJpg.drawH) / 2;
+                ops.push(`q ${logoJpg.drawW.toFixed(1)} 0 0 ${logoJpg.drawH.toFixed(1)} ${lx.toFixed(1)} ${ly.toFixed(1)} cm /ImLogo Do Q`);
+              } else {
+                ops.push(`${primaryFill} 63 756 6 28 re f 52 767 28 6 re f`);
+                ops.push("0.08 0.14 0.24 rg 50 752 32 3.5 re f");
+              }
               textStartX = 96;
             }
 
@@ -2541,6 +2546,10 @@
               const nx = 408 + (38 - nablJpg.drawW) / 2;
               const ny = 751 + (38 - nablJpg.drawH) / 2;
               ops.push(`q ${nablJpg.drawW.toFixed(1)} 0 0 ${nablJpg.drawH.toFixed(1)} ${nx.toFixed(1)} ${ny.toFixed(1)} cm /ImNabl Do Q`);
+            } else {
+              ops.push("1 1 1 rg 412 754 32 32 re f");
+              ops.push(`${primaryFill} BT /F2 6.8 Tf 415 771 Td (NABL) Tj ET`);
+              ops.push("0.08 0.14 0.24 rg BT /F2 6.2 Tf 418 761 Td (ISO) Tj ET");
             }
 
             // Right Meta Box (x: 450..553)
@@ -2571,10 +2580,7 @@
           ops.push("1 1 1 rg BT /F2 9 Tf 44 641 Td (" + pdfEsc(bannerTitle) + ") Tj ET");
 
           let y = 620;
-          if (panel.method) {
-            ops.push("0.28 0.33 0.41 rg BT /F1 7.8 Tf 38 " + y + " Td (" + pdfEsc(panel.method.slice(0, 96)) + ") Tj ET");
-            y -= 13;
-          }
+          // Top panel method line removed per user request
 
           // 4. Investigation Table
           const rType = panel.reportType || "numeric";
@@ -4303,7 +4309,7 @@
         const blocks = s.panels.map((panel, idx) => `
           <div style="margin-top:${idx > 0 ? "14px" : "0"};">
             <div class="dept-banner" style="background:${themeColor} !important;">${esc(panel.dept)} — ${esc(panel.name)}</div>
-            ${panel.method ? `<div style="font-size:0.74rem;color:#475569;margin-bottom:4px;"><em>${esc(panel.method)}</em></div>` : ""}
+
             ${renderPanelBodyHtml(panel)}
             ${panel.note ? `<div class="panel-note" style="border-left-color:${themeColor};"><strong>Clinical Interpretation / Comment:</strong><br>${esc(panel.note).replace(/\n/g, "<br>")}</div>` : ""}
           </div>
@@ -4442,7 +4448,7 @@
             <div class="dept-banner" style="background:${themeColor} !important;">
               ${esc(panel.dept)} — ${esc(panel.name)}
             </div>
-            ${panel.method ? `<div style="font-size:0.75rem;color:#475569;margin-bottom:6px;"><em>${esc(panel.method)}</em></div>` : ""}
+
 
             ${renderPanelBodyHtml(panel)}
 
@@ -5087,7 +5093,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       checkLicenseLock();
       const visible = getVisibleSamples();
       const activeVisible = visible.filter(s => !s.cancelled);
-      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v29`;
+      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v30`;
       document.getElementById("brandInput").value = state.brand;
       document.getElementById("pinInput").value = state.pin || "1234";
       document.getElementById("cloudUrlInput").value = state.cloudUrl || "";
