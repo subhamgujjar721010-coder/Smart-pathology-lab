@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PathoCloud Pro Ultimate v35 — Enterprise LIMS</title>
+  <title>PathoCloud Pro Ultimate v36 — Enterprise LIMS</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -430,7 +430,7 @@
 
     <header class="topbar">
       <div>
-        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v35</h1>
+        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v36</h1>
         <small id="roleDesc" style="color:var(--muted);">Full system access: Culture Antibiogram, Descriptive Reports, Auto Stock Inventory, Patient Trends, Audit Log & Offline-Safe Crisp QR</small>
       </div>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -2323,8 +2323,7 @@
           lab: {
             nm: state.lhName, tg: state.lhTagline, ad: state.lhAddress,
             rg: state.lhRegNo, tm: state.lhTiming, tc: state.lhTech,
-            cl: state.lhColor, ac: state.lhAccent, fb: state.lhFooterBar,
-            tp: state.lhTemplate, lp: state.logoPreset
+            cl: state.lhColor, ac: state.lhAccent, fb: state.lhFooterBar
           },
           doc: state.doctors[s.doctorIdx || 0] || state.doctors[0],
           p: s.panels.map(pn => ({
@@ -2386,8 +2385,7 @@
           lab: {
             nm: state.lhName, tg: stripNotes ? "" : state.lhTagline, ad: state.lhAddress,
             rg: stripNotes ? "" : state.lhRegNo, tm: stripNotes ? "" : state.lhTiming, tc: state.lhTech,
-            cl: state.lhColor, ac: state.lhAccent, fb: stripNotes ? "" : state.lhFooterBar,
-            tp: state.lhTemplate, lp: state.logoPreset
+            cl: state.lhColor, ac: state.lhAccent, fb: stripNotes ? "" : state.lhFooterBar
           },
           doc: state.doctors[s.doctorIdx || 0] || state.doctors[0],
           p: (panelObj ? [panelObj] : s.panels).map(pn => ({
@@ -2428,7 +2426,7 @@
           .replace(/\)/g, "\\)");
       }
       function tAt(font, size, x, y, text) {
-        return `BT /${font} ${size} Tf ${Number(x).toFixed(1)} ${Number(y).toFixed(1)} Td (${pdfEsc(text)}) Tj ET`;
+        return "BT /" + font + " " + size + " Tf " + Number(x).toFixed(1) + " " + Number(y).toFixed(1) + " Td (" + pdfEsc(text) + ") Tj ET";
       }
       function wrapText(str, maxChars) {
         const words = String(str ?? "").split(/\s+/);
@@ -2456,6 +2454,7 @@
       const isQrMode = document.body.classList.contains("qr-standalone-mode");
       const tpl = (isQrMode && rawTpl === "without") ? "gradient" : rawTpl;
       const isWithoutHeader = isQrMode ? false : (tpl === "without");
+
       const labName = String(s._sharedLab?.nm || state.lhName || "SMART PATHOLOGY LAB").toUpperCase();
       const labTag = String(s._sharedLab?.tg || state.lhTagline || "");
       const labAddr = String(s._sharedLab?.ad || state.lhAddress || "");
@@ -2465,30 +2464,29 @@
       const footerBar = String(s._sharedLab?.fb || state.lhFooterBar || "");
       const targetBase = getResolvedPortalBase();
       const [r1, g1, b1] = hexToRgb01(s._sharedLab?.cl || state.lhColor || "#0f766e");
-      const primaryFill = `${r1} ${g1} ${b1} rg`;
-      const primaryStroke = `${r1} ${g1} ${b1} RG`;
+      const primaryFill = r1 + " " + g1 + " " + b1 + " rg";
+      const primaryStroke = r1 + " " + g1 + " " + b1 + " RG";
 
       const pageStreams = s.panels.map((panel, pIdx) => {
         const ops = [];
 
-        // 1. Letterhead Header Box (omitted in Pre-Printed / Without Header mode)
         if (!isWithoutHeader) {
-          ops.push(`${primaryFill} 36 734 523 72 re f`);
+          ops.push(primaryFill + " 36 734 523 72 re f");
 
           let textStartX = 46;
           if (state.logoPreset !== "none") {
             ops.push("1 1 1 rg 43 747 46 46 re f");
-            ops.push(`${primaryStroke} 1.5 w 43 747 46 46 re S`);
+            ops.push(primaryStroke + " 1.5 w 43 747 46 46 re S");
             if (state.logoPreset === "dna") {
               ops.push("0.145 0.388 0.922 RG 2.2 w 55 755 m 77 785 l S 77 755 m 55 785 l S");
-              ops.push(`${primaryStroke} 1.6 w 55 763 m 77 763 l 55 777 m 77 777 l S`);
+              ops.push(primaryStroke + " 1.6 w 55 763 m 77 763 l 55 777 m 77 777 l S");
             } else {
               ops.push("0.059 0.090 0.165 rg 52 752 28 3.5 re f");
-              ops.push(`${primaryFill} 56 755.5 20 4.5 re f");
+              ops.push(primaryFill + " 56 755.5 20 4.5 re f");
               ops.push("0.059 0.090 0.165 RG 2.8 w 71 760 m 78 767 l 78 776 l 71 782 l S");
-              ops.push(`${primaryFill} 54 764 16 2.5 re f");
+              ops.push(primaryFill + " 54 764 16 2.5 re f");
               ops.push("0.145 0.388 0.922 rg 57 766.5 10 2 re f");
-              ops.push(`${primaryStroke} 4.5 w 65 786 m 58 772 l S");
+              ops.push(primaryStroke + " 4.5 w 65 786 m 58 772 l S");
               ops.push("0.059 0.090 0.165 rg 62 786 7 3.5 re f");
             }
             textStartX = 96;
@@ -2506,9 +2504,8 @@
           ops.push("0.88 0.98 0.95 rg");
           ops.push(tAt("F2", 7.3, textStartX, 749, labReg.slice(0, maxCharsLine)));
 
-          // Right NABL/ISO Badge + Lab Meta Box
           ops.push("1 1 1 rg 408 754 30 30 re f");
-          ops.push(`${primaryFill}`);
+          ops.push(primaryFill);
           ops.push(tAt("F2", 6.8, 411, 771, "NABL"));
           ops.push("0.059 0.090 0.165 rg");
           ops.push(tAt("F2", 6.2, 414, 761, "ISO"));
@@ -2520,7 +2517,6 @@
           ops.push(tAt("F1", 7.6, 451, 758, "Page: " + (pIdx + 1) + " of " + s.panels.length));
         }
 
-        // 2. Patient Details Box (y: 662 to 728)
         ops.push("0.58 0.64 0.72 RG 1 w 36 662 523 66 re S");
         ops.push("0.059 0.090 0.165 rg");
         ops.push(tAt("F2", 8.2, 42, 715, "Patient Name:"));
@@ -2543,21 +2539,19 @@
         ops.push(tAt("F2", 8.2, 305, 673, "Reported On:"));
         ops.push(tAt("F1", 8.2, 385, 673, new Date().toLocaleDateString("en-IN")));
 
-        // 3. Department & Panel Banner
-        ops.push(`${primaryFill} 36 635 523 20 re f`);
+        ops.push(primaryFill + " 36 635 523 20 re f");
         const bannerTitle = (panel.dept + " - " + panel.name).toUpperCase().slice(0, 82);
         ops.push("1 1 1 rg");
         ops.push(tAt("F2", 9, 44, 642, bannerTitle));
 
         let y = 618;
 
-        // 4. Investigation Table — fits all CBC rows cleanly on 1 page!
         const rType = panel.reportType || "numeric";
         if (rType === "culture") {
           const cd = panel.cultureData || { specimen: "-", organism: "No Growth", colony: "-", abx: [] };
           ops.push("0.059 0.090 0.165 rg");
           ops.push(tAt("F2", 8.8, 38, y, "Specimen: " + cd.specimen)); y -= 13;
-          ops.push(`${primaryFill}`);
+          ops.push(primaryFill);
           ops.push(tAt("F2", 9, 38, y, "Organism Isolated: " + (cd.organism || "No Pathogenic Growth"))); y -= 13;
           ops.push("0.059 0.090 0.165 rg");
           ops.push(tAt("F1", 8.8, 38, y, "Colony Count: " + (cd.colony || "-"))); y -= 16;
@@ -2627,7 +2621,7 @@
 
         if (panel.note && y > 136) {
           y -= 5;
-          ops.push(`${primaryFill}`);
+          ops.push(primaryFill);
           ops.push(tAt("F2", 7.8, 38, y, "Clinical Interpretation / Comment:"));
           y -= 10;
           panel.note.split("\n").forEach(rawLine => {
@@ -2640,21 +2634,9 @@
           });
         }
 
-        // 5. Footer: QR Code + Technician + Signature & Stamp
         ops.push("0.8 0.84 0.88 RG 0.8 w 36 116 m 559 116 l S");
 
-        let compactData = encodeCompactPanelPayload(s, panel, pIdx + 1, s.panels.length, false);
-        let qrUrl = compactData
-          ? `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pIdx + 1}&d=${compactData}`
-          : `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pIdx + 1}`;
-        if (qrUrl.length > 1120) {
-          compactData = encodeCompactPanelPayload(s, panel, pIdx + 1, s.panels.length, true);
-          qrUrl = `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pIdx + 1}&d=${compactData}`;
-        }
-        if (qrUrl.length > 1120) {
-          qrUrl = `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pIdx + 1}`;
-        }
-
+        const qrUrl = targetBase + "?report=" + encodeURIComponent(s.code) + "&p=" + (pIdx + 1) + "&lh=1";
         const qrMod = MiniQR.buildMatrix(qrUrl);
         const qN = qrMod.length;
         const qrBoxSize = 44;
@@ -2680,8 +2662,8 @@
         ops.push("0.28 0.33 0.41 rg");
         ops.push(tAt("F2", 7.5, 202, 72, techLine.slice(0, 44)));
 
-        ops.push(`${primaryStroke} 1 w 402 88 m 426 88 l 426 108 l 402 108 l h S`);
-        ops.push(`${primaryFill}`);
+        ops.push(primaryStroke + " 1 w 402 88 m 426 88 l 426 108 l 402 108 l h S");
+        ops.push(primaryFill);
         ops.push(tAt("F2", 6, 405, 96, "VERIFIED"));
         ops.push("0.059 0.250 0.650 RG 1.2 w 450 90 m 468 101 l 480 92 l 502 103 l S");
         ops.push("0.059 0.090 0.165 rg");
@@ -2694,7 +2676,7 @@
           ops.push(tAt("F2", 7.5, 255, 52, "*** END OF REPORT ***"));
         }
         if (footerBar && !isWithoutHeader) {
-          ops.push(`${primaryFill} 36 34 523 17 re f`);
+          ops.push(primaryFill + " 36 34 523 17 re f");
           ops.push("1 1 1 rg");
           ops.push(tAt("F2", 7.2, 46, 40, footerBar.slice(0, 96)));
         }
@@ -2711,25 +2693,25 @@
 
       const pageIds = [];
       pageStreams.forEach(stream => {
-        const contentId = addObj(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
-        const pId = addObj(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${font1Id} 0 R /F2 ${font2Id} 0 R >> >> /Contents ${contentId} 0 R >>`);
+        const contentId = addObj("<< /Length " + stream.length + " >>\nstream\n" + stream + "\nendstream");
+        const pId = addObj("<< /Type /Page /Parent " + pagesId + " 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 " + font1Id + " 0 R /F2 " + font2Id + " 0 R >> >> /Contents " + contentId + " 0 R >>");
         pageIds.push(pId);
       });
 
-      objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map(id => id + " 0 R").join(" ")}] /Count ${pageIds.length} >>`;
+      objects[pagesId - 1] = "<< /Type /Pages /Kids [" + pageIds.map(id => id + " 0 R").join(" ") + "] /Count " + pageIds.length + " >>";
 
       let pdf = "%PDF-1.4\n";
       const offsets = [0];
       objects.forEach((obj, idx) => {
         offsets.push(pdf.length);
-        pdf += `${idx + 1} 0 obj\n${obj}\nendobj\n`;
+        pdf += (idx + 1) + " 0 obj\n" + obj + "\nendobj\n";
       });
       const xrefStart = pdf.length;
-      pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+      pdf += "xref\n0 " + (objects.length + 1) + "\n0000000000 65535 f \n";
       for (let i = 1; i <= objects.length; i++) {
         pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
       }
-      pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+      pdf += "trailer\n<< /Size " + (objects.length + 1) + " /Root " + catalogId + " 0 R >>\nstartxref\n" + xrefStart + "\n%%EOF";
 
       return new Blob([pdf], { type: "application/pdf" });
     }
@@ -4223,33 +4205,26 @@
       const qrMode = document.getElementById("lhQrMode") ? document.getElementById("lhQrMode").value : "url";
 
       function buildUniqueQrForPanel(panelObj, pageNum) {
-        // Always include letterhead template in QR payload so scanning QR shows full letterhead + logo
-        const savedTpl = state.lhTemplate;
-        if (state.lhTemplate === "without") state.lhTemplate = "gradient";
-        let resultUrl = "";
         if (qrMode === "text") {
           const shortPanel = panelObj.name.split("(")[0].trim().slice(0, 16);
           const uniqueText = `${labName.slice(0, 20)} | ID:${s.code} | ${s.name} | ${shortPanel} | Page ${pageNum}/${totalPages} | ${s.status}`;
-          resultUrl = MiniQR.toDataURL(uniqueText);
-        } else if (qrMode === "url_short") {
-          resultUrl = MiniQR.toDataURL(`${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&lh=1`);
-        } else {
-          let compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, false);
-          let fullScanUrl = compactData
-            ? `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&lh=1&d=${compactData}`
-            : `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&lh=1`;
-          if (fullScanUrl.length > 1120) {
-            compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, true);
-            fullScanUrl = `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&lh=1&d=${compactData}`;
-          }
-          if (fullScanUrl.length <= 1120) {
-            resultUrl = MiniQR.toDataURL(fullScanUrl);
-          } else {
-            resultUrl = MiniQR.toDataURL(`${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&lh=1`);
-          }
+          return MiniQR.toDataURL(uniqueText);
         }
-        state.lhTemplate = savedTpl;
-        return resultUrl;
+        if (qrMode === "url_short") {
+          return MiniQR.toDataURL(`${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}`);
+        }
+        let compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, false);
+        let fullScanUrl = compactData
+          ? `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&d=${compactData}`
+          : `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}`;
+        if (fullScanUrl.length > 1120) {
+          compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, true);
+          fullScanUrl = `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&d=${compactData}`;
+        }
+        if (fullScanUrl.length <= 1120) {
+          return MiniQR.toDataURL(fullScanUrl);
+        }
+        return MiniQR.toDataURL(`${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}`);
       }
 
       const pageMode = document.getElementById("lhPageMode") ? document.getElementById("lhPageMode").value : "separate";
@@ -5011,22 +4986,15 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
         let decodedSample = encodedPayload ? decodeReportPayload(encodedPayload) : null;
         if (decodedSample) {
           if (decodedSample._sharedLab) {
-            if (decodedSample._sharedLab.nm !== undefined) state.lhName = decodedSample._sharedLab.nm;
-            if (decodedSample._sharedLab.tg !== undefined) state.lhTagline = decodedSample._sharedLab.tg;
-            if (decodedSample._sharedLab.ad !== undefined) state.lhAddress = decodedSample._sharedLab.ad;
-            if (decodedSample._sharedLab.rg !== undefined) state.lhRegNo = decodedSample._sharedLab.rg;
-            if (decodedSample._sharedLab.tm !== undefined) state.lhTiming = decodedSample._sharedLab.tm;
-            if (decodedSample._sharedLab.tc !== undefined) state.lhTech = decodedSample._sharedLab.tc;
-            if (decodedSample._sharedLab.cl !== undefined) state.lhColor = decodedSample._sharedLab.cl;
-            if (decodedSample._sharedLab.ac !== undefined) state.lhAccent = decodedSample._sharedLab.ac;
-            if (decodedSample._sharedLab.fb !== undefined) state.lhFooterBar = decodedSample._sharedLab.fb;
-            if (decodedSample._sharedLab.tp !== undefined) state.lhTemplate = decodedSample._sharedLab.tp;
-            if (decodedSample._sharedLab.lp !== undefined) {
-              state.logoPreset = decodedSample._sharedLab.lp;
-              if (state.logoPreset === "dna") state.logoImg = SVG_PRESETS.dna;
-              else if (state.logoPreset === "none") state.logoImg = "";
-              else if (state.logoPreset === "microscope") state.logoImg = SVG_PRESETS.microscope;
-            }
+            state.lhName = decodedSample._sharedLab.nm || state.lhName;
+            state.lhTagline = decodedSample._sharedLab.tg || state.lhTagline;
+            state.lhAddress = decodedSample._sharedLab.ad || state.lhAddress;
+            state.lhRegNo = decodedSample._sharedLab.rg || state.lhRegNo;
+            state.lhTiming = decodedSample._sharedLab.tm || state.lhTiming;
+            state.lhTech = decodedSample._sharedLab.tc || state.lhTech;
+            state.lhColor = decodedSample._sharedLab.cl || state.lhColor;
+            state.lhAccent = decodedSample._sharedLab.ac || state.lhAccent;
+            state.lhFooterBar = decodedSample._sharedLab.fb || state.lhFooterBar;
           }
           if (decodedSample._sharedDoc) {
             state.doctors = [decodedSample._sharedDoc];
@@ -5037,24 +5005,10 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
           await syncWithCloud("pull");
         }
 
-        if (state.lhTemplate === "without" || !state.lhTemplate) {
-          state.lhTemplate = "gradient";
-        }
-        if (!state.logoImg) {
-          state.logoPreset = "microscope";
-          state.logoImg = SVG_PRESETS.microscope;
-        }
-        const matchedSample = state.samples.find(x => x.code === repCode) || state.samples[0];
         const sel = document.getElementById("printSampleSelect");
-        if (matchedSample) {
-          sel.innerHTML = `<option value="${esc(matchedSample.code)}">${esc(matchedSample.code)} — ${esc(matchedSample.name)}</option>`;
-          sel.value = matchedSample.code;
-        } else {
-          sel.innerHTML = `<option value="${esc(repCode)}">${esc(repCode)}</option>`;
-          sel.value = repCode;
-        }
+        sel.innerHTML = `<option value="${esc(repCode)}">${esc(repCode)}</option>`;
+        sel.value = repCode;
         openTab("reportPrint");
-        renderReportSheet();
         if (params.get("pdf") === "1") setTimeout(() => downloadCurrentReportPdf(), 450);
       }
     }
@@ -5069,7 +5023,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       checkLicenseLock();
       const visible = getVisibleSamples();
       const activeVisible = visible.filter(s => !s.cancelled);
-      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v35`;
+      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v36`;
       document.getElementById("brandInput").value = state.brand;
       document.getElementById("pinInput").value = state.pin || "1234";
       document.getElementById("cloudUrlInput").value = state.cloudUrl || "";
