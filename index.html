@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PathoCloud Pro Ultimate v31 — Enterprise LIMS</title>
+  <title>PathoCloud Pro Ultimate v32 — Enterprise LIMS</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -430,7 +430,7 @@
 
     <header class="topbar">
       <div>
-        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v31</h1>
+        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v32</h1>
         <small id="roleDesc" style="color:var(--muted);">Full system access: Culture Antibiogram, Descriptive Reports, Auto Stock Inventory, Patient Trends, Audit Log & Offline-Safe Crisp QR</small>
       </div>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -2437,41 +2437,6 @@
         if (cur) lines.push(cur);
         return lines.length ? lines : [""];
       }
-
-      function imageUrlToPdfJpeg(url, maxW, maxH, bgRgb) {
-        return new Promise((resolve) => {
-          if (!url) return resolve(null);
-          const img = new Image();
-          img.crossOrigin = "anonymous";
-          img.onload = () => {
-            try {
-              const w0 = img.naturalWidth || img.width || 120;
-              const h0 = img.naturalHeight || img.height || 120;
-              const ratio = Math.min(maxW / w0, maxH / h0, 1);
-              const cw = Math.max(24, Math.round(w0 * ratio * 2));
-              const ch = Math.max(24, Math.round(h0 * ratio * 2));
-              const canvas = document.createElement("canvas");
-              canvas.width = cw;
-              canvas.height = ch;
-              const ctx = canvas.getContext("2d");
-              ctx.fillStyle = bgRgb || "#ffffff";
-              ctx.fillRect(0, 0, cw, ch);
-              ctx.drawImage(img, 0, 0, cw, ch);
-              const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.9);
-              const b64 = jpegDataUrl.split(",")[1];
-              const bin = atob(b64);
-              const bytes = new Uint8Array(bin.length);
-              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-              resolve({ bytes, width: cw, height: ch, drawW: w0 * ratio, drawH: h0 * ratio });
-            } catch (err) {
-              resolve(null);
-            }
-          };
-          img.onerror = () => resolve(null);
-          img.src = url;
-        });
-      }
-
       function hexToRgb01(hex) {
         const m = String(hex || "#0f766e").replace("#", "");
         if (m.length !== 6) return ["0.059", "0.463", "0.431"];
@@ -2482,324 +2447,222 @@
         ];
       }
 
-      return (async () => {
-        const labName = String(s._sharedLab?.nm || state.lhName || "SMART PATHOLOGY LAB").toUpperCase();
-        const labTag = String(s._sharedLab?.tg || state.lhTagline || "");
-        const labAddr = String(s._sharedLab?.ad || state.lhAddress || "");
-        const labReg = String(s._sharedLab?.rg || state.lhRegNo || "");
-        const docObj = s._sharedDoc || state.doctors[s.doctorIdx || 0] || state.doctors[0] || { name: "Dr. A. K. Sharma, MD (Pathology)", reg: "Consultant Pathologist | Reg: UKMC-2019" };
-        const techLine = String(s._sharedLab?.tc || state.lhTech || "Checked By: Lab Technologist (DMLT / BMLT)");
-        const footerBar = String(s._sharedLab?.fb || state.lhFooterBar || "");
-        const targetBase = getResolvedPortalBase();
-        const [r1, g1, b1] = hexToRgb01(s._sharedLab?.cl || state.lhColor || "#0f766e");
-        const primaryFill = `${r1} ${g1} ${b1} rg`;
-        const primaryStroke = `${r1} ${g1} ${b1} RG`;
+      const labName = String(s._sharedLab?.nm || state.lhName || "SMART PATHOLOGY LAB").toUpperCase();
+      const labTag = String(s._sharedLab?.tg || state.lhTagline || "");
+      const labAddr = String(s._sharedLab?.ad || state.lhAddress || "");
+      const labReg = String(s._sharedLab?.rg || state.lhRegNo || "");
+      const docObj = s._sharedDoc || state.doctors[s.doctorIdx || 0] || state.doctors[0] || { name: "Dr. A. K. Sharma, MD (Pathology)", reg: "Consultant Pathologist | Reg: UKMC-2019" };
+      const techLine = String(s._sharedLab?.tc || state.lhTech || "Checked By: Lab Technologist (DMLT / BMLT)");
+      const footerBar = String(s._sharedLab?.fb || state.lhFooterBar || "");
+      const targetBase = getResolvedPortalBase();
+      const [r1, g1, b1] = hexToRgb01(s._sharedLab?.cl || state.lhColor || "#0f766e");
+      const primaryFill = `${r1} ${g1} ${b1} rg`;
+      const primaryStroke = `${r1} ${g1} ${b1} RG`;
 
-        const [logoJpg, nablJpg, bannerJpg, sigJpg, stampJpg] = await Promise.all([
-          imageUrlToPdfJpeg(state.logoImg, 44, 44, "#ffffff"),
-          imageUrlToPdfJpeg(state.nablImg, 36, 36, "#ffffff"),
-          (state.lhTemplate === "banner" && state.lhBannerImg) ? imageUrlToPdfJpeg(state.lhBannerImg, 523, 68, "#ffffff") : Promise.resolve(null),
-          imageUrlToPdfJpeg(state.sigImg, 85, 30, "#ffffff"),
-          imageUrlToPdfJpeg(state.stampImg, 42, 42, "#ffffff")
-        ]);
+      const pageStreams = s.panels.map((panel, pIdx) => {
+        const ops = [];
 
-        const pageStreams = s.panels.map((panel, pIdx) => {
-          const ops = [];
+        // 1. Letterhead Header Box (y: 734 to 806)
+        ops.push(`${primaryFill} 36 734 523 72 re f`);
 
-          // 1. Letterhead Header (y: 734 to 806)
-          if (bannerJpg) {
-            ops.push(`q ${bannerJpg.drawW.toFixed(1)} 0 0 ${bannerJpg.drawH.toFixed(1)} 36 ${(806 - bannerJpg.drawH).toFixed(1)} cm /ImBanner Do Q`);
+        // Left Lab Logo Card & Crisp Vector Medical Emblem
+        let textStartX = 46;
+        if (state.logoPreset !== "none") {
+          ops.push("1 1 1 rg 43 747 46 46 re f");
+          ops.push(`${primaryStroke} 1.5 w 43 747 46 46 re S`);
+          if (state.logoPreset === "dna") {
+            ops.push("0.145 0.388 0.922 RG 2.2 w 55 755 m 77 785 l S 77 755 m 55 785 l S");
+            ops.push(`${primaryStroke} 1.6 w 55 763 m 77 763 l 55 777 m 77 777 l S`);
           } else {
-            ops.push(`${primaryFill} 36 734 523 72 re f`);
-
-            let textStartX = 46;
-            if (state.logoPreset !== "none") {
-              ops.push("1 1 1 rg 43 747 46 46 re f");
-              ops.push(`${primaryStroke} 1.4 w 43 747 46 46 re S`);
-              if (logoJpg) {
-                const lx = 43 + (46 - logoJpg.drawW) / 2;
-                const ly = 747 + (46 - logoJpg.drawH) / 2;
-                ops.push(`q ${logoJpg.drawW.toFixed(1)} 0 0 ${logoJpg.drawH.toFixed(1)} ${lx.toFixed(1)} ${ly.toFixed(1)} cm /ImLogo Do Q`);
-              } else {
-                ops.push(`${primaryFill} 63 756 6 28 re f 52 767 28 6 re f`);
-                ops.push("0.08 0.14 0.24 rg 50 752 32 3.5 re f");
-              }
-              textStartX = 96;
-            }
-
-            const rightLimitX = nablJpg ? 404 : 444;
-            const maxCharsLine = Math.max(24, Math.floor((rightLimitX - textStartX) / 4.2));
-
-            ops.push("1 1 1 rg BT /F2 13.5 Tf " + textStartX + " 786 Td (" + pdfEsc(labName.slice(0, Math.max(16, Math.floor((rightLimitX - textStartX) / 7.2)))) + ") Tj ET");
-            ops.push("0.92 0.98 0.97 rg BT /F1 7.6 Tf " + textStartX + " 773 Td (" + pdfEsc(labTag.slice(0, maxCharsLine)) + ") Tj ET");
-            ops.push("0.92 0.98 0.97 rg BT /F1 7.6 Tf " + textStartX + " 761 Td (" + pdfEsc(labAddr.slice(0, maxCharsLine)) + ") Tj ET");
-            ops.push("0.88 0.98 0.95 rg BT /F2 7.3 Tf " + textStartX + " 749 Td (" + pdfEsc(labReg.slice(0, maxCharsLine)) + ") Tj ET");
-
-            if (nablJpg) {
-              ops.push("1 1 1 rg 408 751 38 38 re f");
-              const nx = 408 + (38 - nablJpg.drawW) / 2;
-              const ny = 751 + (38 - nablJpg.drawH) / 2;
-              ops.push(`q ${nablJpg.drawW.toFixed(1)} 0 0 ${nablJpg.drawH.toFixed(1)} ${nx.toFixed(1)} ${ny.toFixed(1)} cm /ImNabl Do Q`);
-            } else {
-              ops.push("1 1 1 rg 412 754 32 32 re f");
-              ops.push(`${primaryFill} BT /F2 6.8 Tf 415 771 Td (NABL) Tj ET`);
-              ops.push("0.08 0.14 0.24 rg BT /F2 6.2 Tf 418 761 Td (ISO) Tj ET");
-            }
-
-            ops.push("1 1 1 RG 0.6 w 450 747 103 46 re S");
-            ops.push("1 1 1 rg BT /F2 7.8 Tf 455 782 Td (Lab ID: " + pdfEsc(String(s.code || "").slice(0, 13)) + ") Tj ET");
-            ops.push("1 1 1 rg BT /F1 7.6 Tf 455 770 Td (Status: " + pdfEsc(String(s.status || "").slice(0, 13)) + ") Tj ET");
-            ops.push("1 1 1 rg BT /F1 7.6 Tf 455 758 Td (Page: " + (pIdx + 1) + " of " + s.panels.length + ") Tj ET");
+            ops.push(`${primaryFill} 63 757 6 26 re f 53 767 26 6 re f`);
+            ops.push("0.059 0.090 0.165 rg 50 753 32 3.5 re f");
           }
+          textStartX = 96;
+        }
 
-          // 2. Patient Details Box
-          ops.push("0.58 0.64 0.72 RG 1 w 36 660 523 68 re S");
-          ops.push("0.06 0.09 0.16 rg");
-          ops.push("BT /F2 8.2 Tf 42 716 Td (Patient Name:) Tj /F1 8.2 Tf 104 716 Td (" + pdfEsc(String(s.name || "-").slice(0, 26)) + ") Tj ET");
-          ops.push("BT /F2 8.2 Tf 305 716 Td (Lab ID / Barcode:) Tj /F1 8.2 Tf 385 716 Td (" + pdfEsc(String(s.code || "-").slice(0, 22)) + ") Tj ET");
+        const rightLimitX = 442;
+        const maxCharsLine = Math.max(24, Math.floor((rightLimitX - textStartX) / 4.2));
+        const maxTitleChars = Math.max(16, Math.floor((rightLimitX - textStartX) / 7.2));
 
-          ops.push("BT /F2 8.2 Tf 42 702 Td (Age / Gender:) Tj /F1 8.2 Tf 104 702 Td (" + pdfEsc(String(s.ageSex || "-").slice(0, 24)) + ") Tj ET");
-          ops.push("BT /F2 8.2 Tf 305 702 Td (Sample Type:) Tj /F1 8.2 Tf 385 702 Td (" + pdfEsc(String(panel.sampleType || "Blood / Serum").slice(0, 24)) + ") Tj ET");
+        ops.push("1 1 1 rg BT /F2 13.5 Tf " + textStartX + " 786 Td (" + pdfEsc(labName.slice(0, maxTitleChars)) + ") Tj ET");
+        ops.push("0.92 0.98 0.97 rg BT /F1 7.6 Tf " + textStartX + " 773 Td (" + pdfEsc(labTag.slice(0, maxCharsLine)) + ") Tj ET");
+        ops.push("0.92 0.98 0.97 rg BT /F1 7.6 Tf " + textStartX + " 761 Td (" + pdfEsc(labAddr.slice(0, maxCharsLine)) + ") Tj ET");
+        ops.push("0.88 0.98 0.95 rg BT /F2 7.3 Tf " + textStartX + " 749 Td (" + pdfEsc(labReg.slice(0, maxCharsLine)) + ") Tj ET");
 
-          ops.push("BT /F2 8.2 Tf 42 688 Td (Referred By:) Tj /F1 8.2 Tf 104 688 Td (" + pdfEsc(String(s.ref || "-").slice(0, 26)) + ") Tj ET");
-          ops.push("BT /F2 8.2 Tf 305 688 Td (Centre:) Tj /F1 8.2 Tf 385 688 Td (" + pdfEsc(String(s.source || "-").slice(0, 24)) + ") Tj ET");
+        // Right NABL/ISO Badge + Lab Meta Box
+        ops.push("1 1 1 rg 408 754 30 30 re f");
+        ops.push(`${primaryFill} BT /F2 6.8 Tf 411 771 Td (NABL) Tj ET`);
+        ops.push("0.059 0.090 0.165 rg BT /F2 6.2 Tf 414 761 Td (ISO) Tj ET");
 
-          ops.push("BT /F2 8.2 Tf 42 674 Td (Registered:) Tj /F1 8.2 Tf 104 674 Td (" + pdfEsc(String((s.dateTime || "").replace("T", " ") || "-").slice(0, 24)) + ") Tj ET");
-          ops.push("BT /F2 8.2 Tf 305 674 Td (Reported On:) Tj /F1 8.2 Tf 385 674 Td (" + pdfEsc(new Date().toLocaleDateString("en-IN")) + ") Tj ET");
+        ops.push("1 1 1 RG 0.6 w 446 747 107 46 re S");
+        ops.push("1 1 1 rg BT /F2 7.8 Tf 451 782 Td (Lab ID: " + pdfEsc(String(s.code || "").slice(0, 13)) + ") Tj ET");
+        ops.push("1 1 1 rg BT /F1 7.6 Tf 451 770 Td (Status: " + pdfEsc(String(s.status || "").slice(0, 13)) + ") Tj ET");
+        ops.push("1 1 1 rg BT /F1 7.6 Tf 451 758 Td (Page: " + (pIdx + 1) + " of " + s.panels.length + ") Tj ET");
 
-          // 3. Department & Panel Banner
-          ops.push(`${primaryFill} 36 634 523 20 re f`);
-          const bannerTitle = (panel.dept + " - " + panel.name).toUpperCase().slice(0, 82);
-          ops.push("1 1 1 rg BT /F2 9 Tf 44 641 Td (" + pdfEsc(bannerTitle) + ") Tj ET");
+        // 2. Patient Details Box
+        ops.push("0.58 0.64 0.72 RG 1 w 36 660 523 68 re S");
+        ops.push("0.059 0.090 0.165 rg");
+        ops.push("BT /F2 8.2 Tf 42 716 Td (Patient Name:) Tj /F1 8.2 Tf 104 716 Td (" + pdfEsc(String(s.name || "-").slice(0, 26)) + ") Tj ET");
+        ops.push("BT /F2 8.2 Tf 305 716 Td (Lab ID / Barcode:) Tj /F1 8.2 Tf 385 716 Td (" + pdfEsc(String(s.code || "-").slice(0, 22)) + ") Tj ET");
 
-          let y = 620;
+        ops.push("BT /F2 8.2 Tf 42 702 Td (Age / Gender:) Tj /F1 8.2 Tf 104 702 Td (" + pdfEsc(String(s.ageSex || "-").slice(0, 24)) + ") Tj ET");
+        ops.push("BT /F2 8.2 Tf 305 702 Td (Sample Type:) Tj /F1 8.2 Tf 385 702 Td (" + pdfEsc(String(panel.sampleType || "Blood / Serum").slice(0, 24)) + ") Tj ET");
 
-          // 4. Investigation Table
-          const rType = panel.reportType || "numeric";
-          if (rType === "culture") {
-            const cd = panel.cultureData || { specimen: "-", organism: "No Growth", colony: "-", abx: [] };
-            ops.push("0.06 0.09 0.16 rg BT /F2 8.8 Tf 38 " + y + " Td (Specimen: " + pdfEsc(cd.specimen) + ") Tj ET"); y -= 13;
-            ops.push(`${primaryFill} BT /F2 9 Tf 38 ` + y + " Td (Organism Isolated: " + pdfEsc(cd.organism || "No Pathogenic Growth") + ") Tj ET"); y -= 13;
-            ops.push("0.06 0.09 0.16 rg BT /F1 8.8 Tf 38 " + y + " Td (Colony Count: " + pdfEsc(cd.colony || "-") + ") Tj ET"); y -= 16;
-            if ((cd.abx || []).length) {
-              ops.push("0.94 0.96 0.98 rg 36 " + (y - 3) + " 523 15 re f");
-              ops.push("0.06 0.09 0.16 rg BT /F2 8 Tf 40 " + y + " Td (ANTIBIOTIC) Tj 250 " + y + " Td (SUSCEPTIBILITY) Tj 415 " + y + " Td (MIC / ZONE) Tj ET");
-              y -= 15;
-              cd.abx.forEach(a => {
-                if (y < 155) return;
-                ops.push("0.06 0.09 0.16 rg BT /F1 8.2 Tf 40 " + y + " Td (" + pdfEsc(a.drug) + ") Tj 250 " + y + " Td (" + pdfEsc(a.sens) + ") Tj 415 " + y + " Td (" + pdfEsc(a.mic || "-") + ") Tj ET");
-                y -= 13;
-              });
-            }
-          } else if (rType === "narrative") {
-            const lines = String(panel.narrativeText || "").split("\n");
-            lines.forEach(ln => {
-              wrapText(ln, 94).forEach(wl => {
-                if (y < 155) return;
-                ops.push("0.06 0.09 0.16 rg BT /F1 8.6 Tf 40 " + y + " Td (" + pdfEsc(wl) + ") Tj ET");
-                y -= 12;
-              });
-            });
-          } else {
-            ops.push("0.94 0.96 0.98 rg 36 " + (y - 4) + " 523 17 re f");
-            ops.push("0.2 0.25 0.33 RG 1 w 36 " + (y - 4) + " m 559 " + (y - 4) + " l S 36 " + (y + 13) + " m 559 " + (y + 13) + " l S");
-            ops.push("0.06 0.09 0.16 rg BT /F2 7.8 Tf 40 " + y + " Td (TEST / INVESTIGATION) Tj 232 " + y + " Td (RESULT) Tj 326 " + y + " Td (UNIT) Tj 392 " + y + " Td (NORMAL / REF. RANGE) Tj ET");
+        ops.push("BT /F2 8.2 Tf 42 688 Td (Referred By:) Tj /F1 8.2 Tf 104 688 Td (" + pdfEsc(String(s.ref || "-").slice(0, 26)) + ") Tj ET");
+        ops.push("BT /F2 8.2 Tf 305 688 Td (Centre:) Tj /F1 8.2 Tf 385 688 Td (" + pdfEsc(String(s.source || "-").slice(0, 24)) + ") Tj ET");
+
+        ops.push("BT /F2 8.2 Tf 42 674 Td (Registered:) Tj /F1 8.2 Tf 104 674 Td (" + pdfEsc(String((s.dateTime || "").replace("T", " ") || "-").slice(0, 24)) + ") Tj ET");
+        ops.push("BT /F2 8.2 Tf 305 674 Td (Reported On:) Tj /F1 8.2 Tf 385 674 Td (" + pdfEsc(new Date().toLocaleDateString("en-IN")) + ") Tj ET");
+
+        // 3. Department & Panel Banner
+        ops.push(`${primaryFill} 36 634 523 20 re f`);
+        const bannerTitle = (panel.dept + " - " + panel.name).toUpperCase().slice(0, 82);
+        ops.push("1 1 1 rg BT /F2 9 Tf 44 641 Td (" + pdfEsc(bannerTitle) + ") Tj ET");
+
+        let y = 620;
+
+        // 4. Investigation Table
+        const rType = panel.reportType || "numeric";
+        if (rType === "culture") {
+          const cd = panel.cultureData || { specimen: "-", organism: "No Growth", colony: "-", abx: [] };
+          ops.push("0.059 0.090 0.165 rg BT /F2 8.8 Tf 38 " + y + " Td (Specimen: " + pdfEsc(cd.specimen) + ") Tj ET"); y -= 13;
+          ops.push(`${primaryFill} BT /F2 9 Tf 38 ` + y + " Td (Organism Isolated: " + pdfEsc(cd.organism || "No Pathogenic Growth") + ") Tj ET"); y -= 13;
+          ops.push("0.059 0.090 0.165 rg BT /F1 8.8 Tf 38 " + y + " Td (Colony Count: " + pdfEsc(cd.colony || "-") + ") Tj ET"); y -= 16;
+          if ((cd.abx || []).length) {
+            ops.push("0.94 0.96 0.98 rg 36 " + (y - 3) + " 523 15 re f");
+            ops.push("0.059 0.090 0.165 rg BT /F2 8 Tf 40 " + y + " Td (ANTIBIOTIC) Tj 250 " + y + " Td (SUSCEPTIBILITY) Tj 415 " + y + " Td (MIC / ZONE) Tj ET");
             y -= 15;
-
-            const rows = getRowsFromObj(panel);
-            rows.forEach(r => {
+            cd.abx.forEach(a => {
               if (y < 155) return;
-              if (r.isHeader) {
-                ops.push("0.94 0.96 0.98 rg 36 " + (y - 3) + " 523 13 re f");
-                ops.push("0.06 0.09 0.16 rg BT /F2 8 Tf 40 " + y + " Td (" + pdfEsc(r.param) + ") Tj ET");
-                y -= 14;
-                return;
-              }
-              const fl = computeFlag(r.val, r.ref);
-              const resText = (r.val || "-") + (fl === "HIGH" ? " [HIGH]" : fl === "LOW" ? " [LOW]" : "");
-              if (fl === "HIGH") ops.push("0.72 0.11 0.11 rg");
-              else if (fl === "LOW") ops.push("0.11 0.3 0.85 rg");
-              else ops.push("0.06 0.09 0.16 rg");
-
-              ops.push("BT /F2 8 Tf 40 " + y + " Td (" + pdfEsc(String(r.param || "").slice(0, 35)) + ") Tj ET");
-              ops.push("BT /F2 8 Tf 232 " + y + " Td (" + pdfEsc(resText.slice(0, 17)) + ") Tj ET");
-              ops.push("0.2 0.25 0.33 rg BT /F1 7.8 Tf 326 " + y + " Td (" + pdfEsc((r.unit || "-").slice(0, 11)) + ") Tj ET");
-              ops.push("0.06 0.09 0.16 rg BT /F2 7.8 Tf 392 " + y + " Td (" + pdfEsc((r.ref || "-").slice(0, 27)) + ") Tj ET");
-              ops.push("0.88 0.91 0.94 RG 0.5 w 36 " + (y - 3) + " m 559 " + (y - 3) + " l S");
+              ops.push("0.059 0.090 0.165 rg BT /F1 8.2 Tf 40 " + y + " Td (" + pdfEsc(a.drug) + ") Tj 250 " + y + " Td (" + pdfEsc(a.sens) + ") Tj 415 " + y + " Td (" + pdfEsc(a.mic || "-") + ") Tj ET");
               y -= 13;
             });
           }
-
-          if (panel.note && y > 142) {
-            y -= 5;
-            ops.push(`${primaryFill} BT /F2 8 Tf 38 ` + y + " Td (Clinical Interpretation / Comment:) Tj ET");
-            y -= 11;
-            panel.note.split("\n").forEach(rawLine => {
-              wrapText(rawLine, 98).forEach(nl => {
-                if (y < 126) return;
-                ops.push("0.2 0.25 0.33 rg BT /F1 7.6 Tf 38 " + y + " Td (" + pdfEsc(nl) + ") Tj ET");
-                y -= 10.5;
-              });
+        } else if (rType === "narrative") {
+          const lines = String(panel.narrativeText || "").split("\n");
+          lines.forEach(ln => {
+            wrapText(ln, 94).forEach(wl => {
+              if (y < 155) return;
+              ops.push("0.059 0.090 0.165 rg BT /F1 8.6 Tf 40 " + y + " Td (" + pdfEsc(wl) + ") Tj ET");
+              y -= 12;
             });
-          }
+          });
+        } else {
+          ops.push("0.94 0.96 0.98 rg 36 " + (y - 4) + " 523 17 re f");
+          ops.push("0.2 0.25 0.33 RG 1 w 36 " + (y - 4) + " m 559 " + (y - 4) + " l S 36 " + (y + 13) + " m 559 " + (y + 13) + " l S");
+          ops.push("0.059 0.090 0.165 rg BT /F2 7.8 Tf 40 " + y + " Td (TEST / INVESTIGATION) Tj 232 " + y + " Td (RESULT) Tj 326 " + y + " Td (UNIT) Tj 392 " + y + " Td (NORMAL / REF. RANGE) Tj ET");
+          y -= 15;
 
-          // 5. Footer: QR Code + Technician + Signature & Stamp
-          ops.push("0.8 0.84 0.88 RG 0.8 w 36 118 m 559 118 l S");
+          const rows = getRowsFromObj(panel);
+          rows.forEach(r => {
+            if (y < 155) return;
+            if (r.isHeader) {
+              ops.push("0.94 0.96 0.98 rg 36 " + (y - 3) + " 523 13 re f");
+              ops.push("0.059 0.090 0.165 rg BT /F2 8 Tf 40 " + y + " Td (" + pdfEsc(r.param) + ") Tj ET");
+              y -= 14;
+              return;
+            }
+            const fl = computeFlag(r.val, r.ref);
+            const resText = (r.val || "-") + (fl === "HIGH" ? " [HIGH]" : fl === "LOW" ? " [LOW]" : "");
+            if (fl === "HIGH") ops.push("0.72 0.11 0.11 rg");
+            else if (fl === "LOW") ops.push("0.11 0.3 0.85 rg");
+            else ops.push("0.059 0.090 0.165 rg");
 
-          const qrUrl = `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pIdx + 1}`;
-          const qrMod = MiniQR.buildMatrix(qrUrl);
-          const qN = qrMod.length;
-          const qrBoxSize = 44;
-          const qrX0 = 38, qrY0 = 66;
-          const cellSz = qrBoxSize / qN;
-          ops.push("1 1 1 rg " + (qrX0 - 2) + " " + (qrY0 - 2) + " " + (qrBoxSize + 4) + " " + (qrBoxSize + 4) + " re f");
-          ops.push("0 0 0 rg");
-          for (let r = 0; r < qN; r++) {
-            for (let c = 0; c < qN; c++) {
-              if (qrMod[r][c] === 1) {
-                const rx = (qrX0 + c * cellSz).toFixed(2);
-                const ry = (qrY0 + (qN - 1 - r) * cellSz).toFixed(2);
-                const rw = (cellSz + 0.15).toFixed(2);
-                ops.push(rx + " " + ry + " " + rw + " " + rw + " re f");
-              }
+            ops.push("BT /F2 8 Tf 40 " + y + " Td (" + pdfEsc(String(r.param || "").slice(0, 35)) + ") Tj ET");
+            ops.push("BT /F2 8 Tf 232 " + y + " Td (" + pdfEsc(resText.slice(0, 17)) + ") Tj ET");
+            ops.push("0.2 0.25 0.33 rg BT /F1 7.8 Tf 326 " + y + " Td (" + pdfEsc((r.unit || "-").slice(0, 11)) + ") Tj ET");
+            ops.push("0.059 0.090 0.165 rg BT /F2 7.8 Tf 392 " + y + " Td (" + pdfEsc((r.ref || "-").slice(0, 27)) + ") Tj ET");
+            ops.push("0.88 0.91 0.94 RG 0.5 w 36 " + (y - 3) + " m 559 " + (y - 3) + " l S");
+            y -= 13;
+          });
+        }
+
+        if (panel.note && y > 142) {
+          y -= 5;
+          ops.push(`${primaryFill} BT /F2 8 Tf 38 ` + y + " Td (Clinical Interpretation / Comment:) Tj ET");
+          y -= 11;
+          panel.note.split("\n").forEach(rawLine => {
+            wrapText(rawLine, 98).forEach(nl => {
+              if (y < 126) return;
+              ops.push("0.2 0.25 0.33 rg BT /F1 7.6 Tf 38 " + y + " Td (" + pdfEsc(nl) + ") Tj ET");
+              y -= 10.5;
+            });
+          });
+        }
+
+        // 5. Footer: QR Code + Technician + Signature & Stamp
+        ops.push("0.8 0.84 0.88 RG 0.8 w 36 118 m 559 118 l S");
+
+        const qrUrl = `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pIdx + 1}`;
+        const qrMod = MiniQR.buildMatrix(qrUrl);
+        const qN = qrMod.length;
+        const qrBoxSize = 44;
+        const qrX0 = 38, qrY0 = 66;
+        const cellSz = qrBoxSize / qN;
+        ops.push("1 1 1 rg " + (qrX0 - 2) + " " + (qrY0 - 2) + " " + (qrBoxSize + 4) + " " + (qrBoxSize + 4) + " re f");
+        ops.push("0 0 0 rg");
+        for (let r = 0; r < qN; r++) {
+          for (let c = 0; c < qN; c++) {
+            if (qrMod[r][c] === 1) {
+              const rx = (qrX0 + c * cellSz).toFixed(2);
+              const ry = (qrY0 + (qN - 1 - r) * cellSz).toFixed(2);
+              const rw = (cellSz + 0.15).toFixed(2);
+              ops.push(rx + " " + ry + " " + rw + " " + rw + " re f");
             }
           }
-          ops.push("0.06 0.09 0.16 rg BT /F2 7.5 Tf 88 96 Td (Scan QR to Verify Report) Tj /F1 7.2 Tf 88 85 Td (Ref: " + pdfEsc(s.code) + "-P" + (pIdx + 1) + " | " + pdfEsc(s.status) + ") Tj ET");
-
-          ops.push("0.28 0.33 0.41 rg BT /F2 7.5 Tf 202 74 Td (" + pdfEsc(techLine.slice(0, 44)) + ") Tj ET");
-
-          if (stampJpg) {
-            ops.push(`q ${stampJpg.drawW.toFixed(1)} 0 0 ${stampJpg.drawH.toFixed(1)} 395 86 cm /ImStamp Do Q`);
-          }
-          if (sigJpg) {
-            ops.push(`q ${sigJpg.drawW.toFixed(1)} 0 0 ${sigJpg.drawH.toFixed(1)} 452 88 cm /ImSig Do Q`);
-          }
-          ops.push("0.06 0.09 0.16 rg BT /F2 8 Tf 385 78 Td (" + pdfEsc(docObj.name.slice(0, 38)) + ") Tj ET");
-          ops.push("0.39 0.45 0.54 rg BT /F1 7.2 Tf 385 67 Td (" + pdfEsc((docObj.reg || "").slice(0, 42)) + ") Tj ET");
-
-          if (pIdx === s.panels.length - 1) {
-            ops.push("0.06 0.09 0.16 rg BT /F2 7.5 Tf 255 54 Td (*** END OF REPORT ***) Tj ET");
-          }
-          if (footerBar) {
-            ops.push(`${primaryFill} 36 34 523 17 re f`);
-            ops.push("1 1 1 rg BT /F2 7.2 Tf 46 40 Td (" + pdfEsc(footerBar.slice(0, 96)) + ") Tj ET");
-          }
-          return ops.join("\n");
-        });
-
-        // Build PDF objects cleanly using a list of objects so offsets are exact
-        const enc = new TextEncoder();
-        const rawObjs = []; // each item: { id, parts: [Uint8Array or string] }
-
-        function makeObj(partsList) {
-          const id = rawObjs.length + 1;
-          const u8Parts = partsList.map(p => typeof p === "string" ? enc.encode(p) : p);
-          rawObjs.push({ id, parts: u8Parts });
-          return id;
         }
+        ops.push("0.059 0.090 0.165 rg BT /F2 7.5 Tf 88 96 Td (Scan QR to Verify Report) Tj /F1 7.2 Tf 88 85 Td (Ref: " + pdfEsc(s.code) + "-P" + (pIdx + 1) + " | " + pdfEsc(s.status) + ") Tj ET");
 
-        const catalogId = makeObj(["<< /Type /Catalog /Pages 2 0 R >>"]);
-        const pagesId = makeObj(["<< /Type /Pages /Kids [] /Count 0 >>"]); // placeholder, replaced below
-        const font1Id = makeObj(["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]);
-        const font2Id = makeObj(["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"]);
+        ops.push("0.28 0.33 0.41 rg BT /F2 7.5 Tf 202 74 Td (" + pdfEsc(techLine.slice(0, 44)) + ") Tj ET");
 
-        function makeJpegObj(jpg) {
-          if (!jpg || !jpg.bytes || !jpg.bytes.length) return null;
-          return makeObj([
-            `<< /Type /XObject /Subtype /Image /Width ${jpg.width} /Height ${jpg.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.bytes.length} >>
-stream
-`,
-            jpg.bytes,
-            "
-endstream"
-          ]);
+        // Stamp & Doctor Signature marks
+        ops.push(`${primaryStroke} 1 w 402 90 m 426 90 l 426 110 l 402 110 l h S`);
+        ops.push(`${primaryFill} BT /F2 6 Tf 405 98 Td (VERIFIED) Tj ET`);
+        ops.push("0.059 0.250 0.650 RG 1.2 w 450 92 m 468 103 l 480 94 l 502 105 l S");
+        ops.push("0.059 0.090 0.165 rg BT /F2 8 Tf 385 78 Td (" + pdfEsc(docObj.name.slice(0, 38)) + ") Tj ET");
+        ops.push("0.39 0.45 0.54 rg BT /F1 7.2 Tf 385 67 Td (" + pdfEsc((docObj.reg || "").slice(0, 42)) + ") Tj ET");
+
+        if (pIdx === s.panels.length - 1) {
+          ops.push("0.059 0.090 0.165 rg BT /F2 7.5 Tf 255 54 Td (*** END OF REPORT ***) Tj ET");
         }
-
-        const logoObjId = makeJpegObj(logoJpg);
-        const nablObjId = makeJpegObj(nablJpg);
-        const bannerObjId = makeJpegObj(bannerJpg);
-        const sigObjId = makeJpegObj(sigJpg);
-        const stampObjId = makeJpegObj(stampJpg);
-
-        const xobjEntries = [];
-        if (logoObjId) xobjEntries.push(`/ImLogo ${logoObjId} 0 R`);
-        if (nablObjId) xobjEntries.push(`/ImNabl ${nablObjId} 0 R`);
-        if (bannerObjId) xobjEntries.push(`/ImBanner ${bannerObjId} 0 R`);
-        if (sigObjId) xobjEntries.push(`/ImSig ${sigObjId} 0 R`);
-        if (stampObjId) xobjEntries.push(`/ImStamp ${stampObjId} 0 R`);
-        const xobjDict = xobjEntries.length ? `/XObject << ${xobjEntries.join(" ")} >>` : "";
-
-        const pageIds = [];
-        pageStreams.forEach(stream => {
-          const streamBytes = enc.encode(stream);
-          const contentId = makeObj([
-            `<< /Length ${streamBytes.length} >>
-stream
-`,
-            streamBytes,
-            "
-endstream"
-          ]);
-          const pId = makeObj([
-            `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${font1Id} 0 R /F2 ${font2Id} 0 R >> ${xobjDict} >> /Contents ${contentId} 0 R >>`
-          ]);
-          pageIds.push(pId);
-        });
-
-        // Set real Pages dictionary
-        rawObjs[pagesId - 1].parts = [
-          enc.encode(`<< /Type /Pages /Kids [${pageIds.map(id => id + " 0 R").join(" ")}] /Count ${pageIds.length} >>`)
-        ];
-
-        // Compute exact byte offsets
-        const headerBytes = enc.encode("%PDF-1.4
-");
-        const finalParts = [headerBytes];
-        let pos = headerBytes.length;
-        const offsets = new Array(rawObjs.length + 1).fill(0);
-
-        for (const obj of rawObjs) {
-          offsets[obj.id] = pos;
-          const prefix = enc.encode(`${obj.id} 0 obj
-`);
-          const suffix = enc.encode("
-endobj
-");
-          finalParts.push(prefix);
-          pos += prefix.length;
-          for (const part of obj.parts) {
-            finalParts.push(part);
-            pos += part.length;
-          }
-          finalParts.push(suffix);
-          pos += suffix.length;
+        if (footerBar) {
+          ops.push(`${primaryFill} 36 34 523 17 re f`);
+          ops.push("1 1 1 rg BT /F2 7.2 Tf 46 40 Td (" + pdfEsc(footerBar.slice(0, 96)) + ") Tj ET");
         }
+        return ops.join("\n");
+      });
 
-        const xrefStart = pos;
-        let xrefStr = `xref
-0 ${rawObjs.length + 1}
-0000000000 65535 f 
-`;
-        for (let i = 1; i <= rawObjs.length; i++) {
-          xrefStr += String(offsets[i]).padStart(10, "0") + " 00000 n 
-";
-        }
-        xrefStr += `trailer
-<< /Size ${rawObjs.length + 1} /Root ${catalogId} 0 R >>
-startxref
-${xrefStart}
-%%EOF`;
-        finalParts.push(enc.encode(xrefStr));
+      const objects = [];
+      const addObj = (str) => { objects.push(str); return objects.length; };
 
-        const totalBytes = finalParts.reduce((sum, b) => sum + b.length, 0);
-        const pdfOut = new Uint8Array(totalBytes);
-        let cursor = 0;
-        for (const b of finalParts) {
-          pdfOut.set(b, cursor);
-          cursor += b.length;
-        }
-        return new Blob([pdfOut], { type: "application/pdf" });
-      })();
+      const catalogId = addObj("<< /Type /Catalog /Pages 2 0 R >>");
+      const pagesId = addObj("<< /Type /Pages /Kids [] /Count 0 >>");
+      const font1Id = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+      const font2Id = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+
+      const pageIds = [];
+      pageStreams.forEach(stream => {
+        const contentId = addObj(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+        const pId = addObj(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${font1Id} 0 R /F2 ${font2Id} 0 R >> >> /Contents ${contentId} 0 R >>`);
+        pageIds.push(pId);
+      });
+
+      objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map(id => id + " 0 R").join(" ")}] /Count ${pageIds.length} >>`;
+
+      let pdf = "%PDF-1.4\n";
+      const offsets = [0];
+      objects.forEach((obj, idx) => {
+        offsets.push(pdf.length);
+        pdf += `${idx + 1} 0 obj\n${obj}\nendobj\n`;
+      });
+      const xrefStart = pdf.length;
+      pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+      for (let i = 1; i <= objects.length; i++) {
+        pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+      }
+      pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+
+      return new Blob([pdf], { type: "application/pdf" });
     }
 
     async function downloadCurrentReportPdf() {
@@ -5109,7 +4972,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       checkLicenseLock();
       const visible = getVisibleSamples();
       const activeVisible = visible.filter(s => !s.cancelled);
-      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v31`;
+      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v32`;
       document.getElementById("brandInput").value = state.brand;
       document.getElementById("pinInput").value = state.pin || "1234";
       document.getElementById("cloudUrlInput").value = state.cloudUrl || "";
