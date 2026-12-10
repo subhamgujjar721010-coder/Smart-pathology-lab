@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PathoCloud Pro Ultimate v25 — Enterprise LIMS</title>
+  <title>PathoCloud Pro Ultimate v26 — Enterprise LIMS</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -430,7 +430,7 @@
 
     <header class="topbar">
       <div>
-        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v25</h1>
+        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v26</h1>
         <small id="roleDesc" style="color:var(--muted);">Full system access: Culture Antibiogram, Descriptive Reports, Auto Stock Inventory, Patient Trends, Audit Log & Offline-Safe Crisp QR</small>
       </div>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -2458,16 +2458,16 @@
         ops.push("1 1 1 rg BT /F1 8.5 Tf 445 772 Td (Status: " + pdfEsc(s.status) + ") Tj ET");
         ops.push("1 1 1 rg BT /F1 8.5 Tf 445 759 Td (Page: " + (pIdx + 1) + " of " + s.panels.length + ") Tj ET");
 
-        ops.push("0.58 0.64 0.72 RG 1 w 36 668 523 66 re S");
+        ops.push("0.58 0.64 0.72 RG 1 w 36 666 523 68 re S");
         ops.push("0.06 0.09 0.16 rg");
-        ops.push("BT /F2 9 Tf 46 720 Td (Patient Name :) Tj /F1 9 Tf 125 720 Td (" + pdfEsc(s.name) + ") Tj ET");
-        ops.push("BT /F2 9 Tf 315 720 Td (Lab ID / Barcode :) Tj /F1 9 Tf 405 720 Td (" + pdfEsc(s.code) + ") Tj ET");
-        ops.push("BT /F2 9 Tf 46 706 Td (Age / Gender :) Tj /F1 9 Tf 125 706 Td (" + pdfEsc(s.ageSex) + ") Tj ET");
-        ops.push("BT /F2 9 Tf 315 706 Td (Sample Type :) Tj /F1 9 Tf 405 706 Td (" + pdfEsc(panel.sampleType || "Blood / Serum") + ") Tj ET");
-        ops.push("BT /F2 9 Tf 46 692 Td (Referred By :) Tj /F1 9 Tf 125 692 Td (" + pdfEsc(s.ref) + ") Tj ET");
-        ops.push("BT /F2 9 Tf 315 692 Td (Centre :) Tj /F1 9 Tf 405 692 Td (" + pdfEsc(s.source) + ") Tj ET");
-        ops.push("BT /F2 9 Tf 46 678 Td (Registered :) Tj /F1 9 Tf 125 678 Td (" + pdfEsc((s.dateTime || "").replace("T", " ")) + ") Tj ET");
-        ops.push("BT /F2 9 Tf 315 678 Td (Reported On :) Tj /F1 9 Tf 405 678 Td (" + pdfEsc(new Date().toLocaleDateString("en-IN")) + ") Tj ET");
+        ops.push("BT /F2 8.5 Tf 44 721 Td (Patient Name:) Tj /F1 8.5 Tf 112 721 Td (" + pdfEsc(String(s.name || "").slice(0, 28)) + ") Tj ET");
+        ops.push("BT /F2 8.5 Tf 310 721 Td (Lab ID / Barcode:) Tj /F1 8.5 Tf 396 721 Td (" + pdfEsc(String(s.code || "").slice(0, 22)) + ") Tj ET");
+        ops.push("BT /F2 8.5 Tf 44 707 Td (Age / Gender:) Tj /F1 8.5 Tf 112 707 Td (" + pdfEsc(String(s.ageSex || "").slice(0, 26)) + ") Tj ET");
+        ops.push("BT /F2 8.5 Tf 310 707 Td (Sample Type:) Tj /F1 8.5 Tf 396 707 Td (" + pdfEsc(String(panel.sampleType || "Blood / Serum").slice(0, 26)) + ") Tj ET");
+        ops.push("BT /F2 8.5 Tf 44 693 Td (Referred By:) Tj /F1 8.5 Tf 112 693 Td (" + pdfEsc(String(s.ref || "").slice(0, 28)) + ") Tj ET");
+        ops.push("BT /F2 8.5 Tf 310 693 Td (Centre:) Tj /F1 8.5 Tf 396 693 Td (" + pdfEsc(String(s.source || "").slice(0, 26)) + ") Tj ET");
+        ops.push("BT /F2 8.5 Tf 44 679 Td (Registered:) Tj /F1 8.5 Tf 112 679 Td (" + pdfEsc(String((s.dateTime || "").replace("T", " ")).slice(0, 24)) + ") Tj ET");
+        ops.push("BT /F2 8.5 Tf 310 679 Td (Reported On:) Tj /F1 8.5 Tf 396 679 Td (" + pdfEsc(new Date().toLocaleDateString("en-IN")) + ") Tj ET");
 
         ops.push("0.06 0.46 0.43 rg 36 640 523 20 re f");
         const bannerTitle = (panel.dept + " - " + panel.name).toUpperCase().slice(0, 78);
@@ -2507,7 +2507,7 @@
         } else {
           ops.push("0.94 0.96 0.98 rg 36 " + (y - 4) + " 523 18 re f");
           ops.push("0.2 0.25 0.33 RG 1 w 36 " + (y - 4) + " m 559 " + (y - 4) + " l S 36 " + (y + 14) + " m 559 " + (y + 14) + " l S");
-          ops.push("0.06 0.09 0.16 rg BT /F2 8.5 Tf 42 " + y + " Td (TEST / INVESTIGATION) Tj 255 " + y + " Td (RESULT) Tj 355 " + y + " Td (UNIT) Tj 430 " + y + " Td (BIOLOGICAL REF. INTERVAL) Tj ET");
+          ops.push("0.06 0.09 0.16 rg BT /F2 8 Tf 42 " + y + " Td (TEST / INVESTIGATION) Tj 235 " + y + " Td (RESULT) Tj 330 " + y + " Td (UNIT) Tj 395 " + y + " Td (NORMAL / REF. RANGE) Tj ET");
           y -= 17;
 
           const rows = getRowsFromObj(panel);
@@ -2520,14 +2520,15 @@
               return;
             }
             const fl = computeFlag(r.val, r.ref);
-            const resText = r.val + (fl === "HIGH" ? " [HIGH]" : fl === "LOW" ? " [LOW]" : "");
+            const resText = (r.val || "-") + (fl === "HIGH" ? " [HIGH]" : fl === "LOW" ? " [LOW]" : "");
             if (fl === "HIGH") ops.push("0.72 0.11 0.11 rg");
             else if (fl === "LOW") ops.push("0.11 0.3 0.85 rg");
             else ops.push("0.06 0.09 0.16 rg");
 
-            ops.push("BT /F2 8.8 Tf 42 " + y + " Td (" + pdfEsc(r.param.slice(0, 38)) + ") Tj ET");
-            ops.push("BT /F2 9 Tf 255 " + y + " Td (" + pdfEsc(resText.slice(0, 20)) + ") Tj ET");
-            ops.push("0.2 0.25 0.33 rg BT /F1 8.5 Tf 355 " + y + " Td (" + pdfEsc((r.unit || "-").slice(0, 14)) + ") Tj 430 " + y + " Td (" + pdfEsc((r.ref || "-").slice(0, 24)) + ") Tj ET");
+            ops.push("BT /F2 8.3 Tf 42 " + y + " Td (" + pdfEsc(String(r.param || "").slice(0, 34)) + ") Tj ET");
+            ops.push("BT /F2 8.3 Tf 235 " + y + " Td (" + pdfEsc(resText.slice(0, 17)) + ") Tj ET");
+            ops.push("0.2 0.25 0.33 rg BT /F1 8 Tf 330 " + y + " Td (" + pdfEsc((r.unit || "-").slice(0, 11)) + ") Tj ET");
+            ops.push("0.06 0.09 0.16 rg BT /F2 8 Tf 395 " + y + " Td (" + pdfEsc((r.ref || "-").slice(0, 26)) + ") Tj ET");
             if (r.subMethod) {
               y -= 10;
               ops.push("0.39 0.45 0.54 rg BT /F1 7.2 Tf 46 " + y + " Td (" + pdfEsc("Method: " + r.subMethod.slice(0, 44)) + ") Tj ET");
@@ -4906,7 +4907,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       checkLicenseLock();
       const visible = getVisibleSamples();
       const activeVisible = visible.filter(s => !s.cancelled);
-      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v25`;
+      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v26`;
       document.getElementById("brandInput").value = state.brand;
       document.getElementById("pinInput").value = state.pin || "1234";
       document.getElementById("cloudUrlInput").value = state.cloudUrl || "";
