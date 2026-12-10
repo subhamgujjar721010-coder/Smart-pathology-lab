@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PathoCloud Pro Ultimate v33 — Enterprise LIMS</title>
+  <title>PathoCloud Pro Ultimate v34 — Enterprise LIMS</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -430,7 +430,7 @@
 
     <header class="topbar">
       <div>
-        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v33</h1>
+        <h1 id="activeLabTitle" style="font-size:1.25rem;">Smart Pathology Lab — Enterprise Suite v34</h1>
         <small id="roleDesc" style="color:var(--muted);">Full system access: Culture Antibiogram, Descriptive Reports, Auto Stock Inventory, Patient Trends, Audit Log & Offline-Safe Crisp QR</small>
       </div>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -2427,6 +2427,9 @@
           .replace(/\(/g, "\\(")
           .replace(/\)/g, "\\)");
       }
+      function tAt(font, size, x, y, text) {
+        return `BT /${font} ${size} Tf ${Number(x).toFixed(1)} ${Number(y).toFixed(1)} Td (${pdfEsc(text)}) Tj ET`;
+      }
       function wrapText(str, maxChars) {
         const words = String(str ?? "").split(/\s+/);
         const lines = [];
@@ -2466,7 +2469,7 @@
       const pageStreams = s.panels.map((panel, pIdx) => {
         const ops = [];
 
-        // 1. Letterhead Header Box (skipped when Pre-Printed / Without Header is selected)
+        // 1. Letterhead Header Box (omitted in Pre-Printed / Without Header mode)
         if (!isWithoutHeader) {
           ops.push(`${primaryFill} 36 734 523 72 re f`);
 
@@ -2478,13 +2481,12 @@
               ops.push("0.145 0.388 0.922 RG 2.2 w 55 755 m 77 785 l S 77 755 m 55 785 l S");
               ops.push(`${primaryStroke} 1.6 w 55 763 m 77 763 l 55 777 m 77 777 l S`);
             } else {
-              // Crisp Microscope Vector Emblem
               ops.push("0.059 0.090 0.165 rg 52 752 28 3.5 re f");
-              ops.push(`${primaryFill} 56 755.5 20 4.5 re f`);
+              ops.push(`${primaryFill} 56 755.5 20 4.5 re f");
               ops.push("0.059 0.090 0.165 RG 2.8 w 71 760 m 78 767 l 78 776 l 71 782 l S");
-              ops.push(`${primaryFill} 54 764 16 2.5 re f`);
+              ops.push(`${primaryFill} 54 764 16 2.5 re f");
               ops.push("0.145 0.388 0.922 rg 57 766.5 10 2 re f");
-              ops.push(`${primaryStroke} 4.5 w 65 786 m 58 772 l S`);
+              ops.push(`${primaryStroke} 4.5 w 65 786 m 58 772 l S");
               ops.push("0.059 0.090 0.165 rg 62 786 7 3.5 re f");
             }
             textStartX = 96;
@@ -2494,58 +2496,78 @@
           const maxCharsLine = Math.max(24, Math.floor((rightLimitX - textStartX) / 4.2));
           const maxTitleChars = Math.max(16, Math.floor((rightLimitX - textStartX) / 7.2));
 
-          ops.push("1 1 1 rg BT /F2 13.5 Tf " + textStartX + " 786 Td (" + pdfEsc(labName.slice(0, maxTitleChars)) + ") Tj ET");
-          ops.push("0.92 0.98 0.97 rg BT /F1 7.6 Tf " + textStartX + " 773 Td (" + pdfEsc(labTag.slice(0, maxCharsLine)) + ") Tj ET");
-          ops.push("0.92 0.98 0.97 rg BT /F1 7.6 Tf " + textStartX + " 761 Td (" + pdfEsc(labAddr.slice(0, maxCharsLine)) + ") Tj ET");
-          ops.push("0.88 0.98 0.95 rg BT /F2 7.3 Tf " + textStartX + " 749 Td (" + pdfEsc(labReg.slice(0, maxCharsLine)) + ") Tj ET");
+          ops.push("1 1 1 rg");
+          ops.push(tAt("F2", 13.5, textStartX, 786, labName.slice(0, maxTitleChars)));
+          ops.push("0.92 0.98 0.97 rg");
+          ops.push(tAt("F1", 7.6, textStartX, 773, labTag.slice(0, maxCharsLine)));
+          ops.push(tAt("F1", 7.6, textStartX, 761, labAddr.slice(0, maxCharsLine)));
+          ops.push("0.88 0.98 0.95 rg");
+          ops.push(tAt("F2", 7.3, textStartX, 749, labReg.slice(0, maxCharsLine)));
 
           // Right NABL/ISO Badge + Lab Meta Box
           ops.push("1 1 1 rg 408 754 30 30 re f");
-          ops.push(`${primaryFill} BT /F2 6.8 Tf 411 771 Td (NABL) Tj ET`);
-          ops.push("0.059 0.090 0.165 rg BT /F2 6.2 Tf 414 761 Td (ISO) Tj ET");
+          ops.push(`${primaryFill}`);
+          ops.push(tAt("F2", 6.8, 411, 771, "NABL"));
+          ops.push("0.059 0.090 0.165 rg");
+          ops.push(tAt("F2", 6.2, 414, 761, "ISO"));
 
           ops.push("1 1 1 RG 0.6 w 446 747 107 46 re S");
-          ops.push("1 1 1 rg BT /F2 7.8 Tf 451 782 Td (Lab ID: " + pdfEsc(String(s.code || "").slice(0, 13)) + ") Tj ET");
-          ops.push("1 1 1 rg BT /F1 7.6 Tf 451 770 Td (Status: " + pdfEsc(String(s.status || "").slice(0, 13)) + ") Tj ET");
-          ops.push("1 1 1 rg BT /F1 7.6 Tf 451 758 Td (Page: " + (pIdx + 1) + " of " + s.panels.length + ") Tj ET");
+          ops.push("1 1 1 rg");
+          ops.push(tAt("F2", 7.8, 451, 782, "Lab ID: " + String(s.code || "").slice(0, 13)));
+          ops.push(tAt("F1", 7.6, 451, 770, "Status: " + String(s.status || "").slice(0, 13)));
+          ops.push(tAt("F1", 7.6, 451, 758, "Page: " + (pIdx + 1) + " of " + s.panels.length));
         }
 
-        // 2. Patient Details Box (y: 660 to 728 — leaves top 114pt blank for pre-printed header)
-        ops.push("0.58 0.64 0.72 RG 1 w 36 660 523 68 re S");
+        // 2. Patient Details Box (y: 662 to 728)
+        ops.push("0.58 0.64 0.72 RG 1 w 36 662 523 66 re S");
         ops.push("0.059 0.090 0.165 rg");
-        ops.push("BT /F2 8.2 Tf 42 716 Td (Patient Name:) Tj /F1 8.2 Tf 104 716 Td (" + pdfEsc(String(s.name || "-").slice(0, 26)) + ") Tj ET");
-        ops.push("BT /F2 8.2 Tf 305 716 Td (Lab ID / Barcode:) Tj /F1 8.2 Tf 385 716 Td (" + pdfEsc(String(s.code || "-").slice(0, 22)) + ") Tj ET");
+        ops.push(tAt("F2", 8.2, 42, 715, "Patient Name:"));
+        ops.push(tAt("F1", 8.2, 104, 715, String(s.name || "-").slice(0, 26)));
+        ops.push(tAt("F2", 8.2, 305, 715, "Lab ID / Barcode:"));
+        ops.push(tAt("F1", 8.2, 385, 715, String(s.code || "-").slice(0, 22)));
 
-        ops.push("BT /F2 8.2 Tf 42 702 Td (Age / Gender:) Tj /F1 8.2 Tf 104 702 Td (" + pdfEsc(String(s.ageSex || "-").slice(0, 24)) + ") Tj ET");
-        ops.push("BT /F2 8.2 Tf 305 702 Td (Sample Type:) Tj /F1 8.2 Tf 385 702 Td (" + pdfEsc(String(panel.sampleType || "Blood / Serum").slice(0, 24)) + ") Tj ET");
+        ops.push(tAt("F2", 8.2, 42, 701, "Age / Gender:"));
+        ops.push(tAt("F1", 8.2, 104, 701, String(s.ageSex || "-").slice(0, 24)));
+        ops.push(tAt("F2", 8.2, 305, 701, "Sample Type:"));
+        ops.push(tAt("F1", 8.2, 385, 701, String(panel.sampleType || "Blood / Serum").slice(0, 24)));
 
-        ops.push("BT /F2 8.2 Tf 42 688 Td (Referred By:) Tj /F1 8.2 Tf 104 688 Td (" + pdfEsc(String(s.ref || "-").slice(0, 26)) + ") Tj ET");
-        ops.push("BT /F2 8.2 Tf 305 688 Td (Centre:) Tj /F1 8.2 Tf 385 688 Td (" + pdfEsc(String(s.source || "-").slice(0, 24)) + ") Tj ET");
+        ops.push(tAt("F2", 8.2, 42, 687, "Referred By:"));
+        ops.push(tAt("F1", 8.2, 104, 687, String(s.ref || "-").slice(0, 26)));
+        ops.push(tAt("F2", 8.2, 305, 687, "Centre:"));
+        ops.push(tAt("F1", 8.2, 385, 687, String(s.source || "-").slice(0, 24)));
 
-        ops.push("BT /F2 8.2 Tf 42 674 Td (Registered:) Tj /F1 8.2 Tf 104 674 Td (" + pdfEsc(String((s.dateTime || "").replace("T", " ") || "-").slice(0, 24)) + ") Tj ET");
-        ops.push("BT /F2 8.2 Tf 305 674 Td (Reported On:) Tj /F1 8.2 Tf 385 674 Td (" + pdfEsc(new Date().toLocaleDateString("en-IN")) + ") Tj ET");
+        ops.push(tAt("F2", 8.2, 42, 673, "Registered:"));
+        ops.push(tAt("F1", 8.2, 104, 673, String((s.dateTime || "").replace("T", " ") || "-").slice(0, 24)));
+        ops.push(tAt("F2", 8.2, 305, 673, "Reported On:"));
+        ops.push(tAt("F1", 8.2, 385, 673, new Date().toLocaleDateString("en-IN")));
 
         // 3. Department & Panel Banner
-        ops.push(`${primaryFill} 36 634 523 20 re f`);
+        ops.push(`${primaryFill} 36 635 523 20 re f`);
         const bannerTitle = (panel.dept + " - " + panel.name).toUpperCase().slice(0, 82);
-        ops.push("1 1 1 rg BT /F2 9 Tf 44 641 Td (" + pdfEsc(bannerTitle) + ") Tj ET");
+        ops.push("1 1 1 rg");
+        ops.push(tAt("F2", 9, 44, 642, bannerTitle));
 
-        let y = 620;
+        let y = 618;
 
-        // 4. Investigation Table — auto-scales row height so long panels like CBC fit 100% on 1 page!
+        // 4. Investigation Table — fits all CBC rows cleanly on 1 page!
         const rType = panel.reportType || "numeric";
         if (rType === "culture") {
           const cd = panel.cultureData || { specimen: "-", organism: "No Growth", colony: "-", abx: [] };
-          ops.push("0.059 0.090 0.165 rg BT /F2 8.8 Tf 38 " + y + " Td (Specimen: " + pdfEsc(cd.specimen) + ") Tj ET"); y -= 13;
-          ops.push(`${primaryFill} BT /F2 9 Tf 38 ` + y + " Td (Organism Isolated: " + pdfEsc(cd.organism || "No Pathogenic Growth") + ") Tj ET"); y -= 13;
-          ops.push("0.059 0.090 0.165 rg BT /F1 8.8 Tf 38 " + y + " Td (Colony Count: " + pdfEsc(cd.colony || "-") + ") Tj ET"); y -= 16;
+          ops.push("0.059 0.090 0.165 rg");
+          ops.push(tAt("F2", 8.8, 38, y, "Specimen: " + cd.specimen)); y -= 13;
+          ops.push(`${primaryFill}`);
+          ops.push(tAt("F2", 9, 38, y, "Organism Isolated: " + (cd.organism || "No Pathogenic Growth"))); y -= 13;
+          ops.push("0.059 0.090 0.165 rg");
+          ops.push(tAt("F1", 8.8, 38, y, "Colony Count: " + (cd.colony || "-"))); y -= 16;
           if ((cd.abx || []).length) {
             ops.push("0.94 0.96 0.98 rg 36 " + (y - 3) + " 523 15 re f");
-            ops.push("0.059 0.090 0.165 rg BT /F2 8 Tf 40 " + y + " Td (ANTIBIOTIC) Tj 250 " + y + " Td (SUSCEPTIBILITY) Tj 415 " + y + " Td (MIC / ZONE) Tj ET");
+            ops.push("0.059 0.090 0.165 rg");
+            ops.push(tAt("F2", 8, 40, y, "ANTIBIOTIC") + " " + tAt("F2", 8, 250, y, "SUSCEPTIBILITY") + " " + tAt("F2", 8, 415, y, "MIC / ZONE"));
             y -= 15;
             cd.abx.forEach(a => {
               if (y < 145) return;
-              ops.push("0.059 0.090 0.165 rg BT /F1 8.2 Tf 40 " + y + " Td (" + pdfEsc(a.drug) + ") Tj 250 " + y + " Td (" + pdfEsc(a.sens) + ") Tj 415 " + y + " Td (" + pdfEsc(a.mic || "-") + ") Tj ET");
+              ops.push("0.059 0.090 0.165 rg");
+              ops.push(tAt("F1", 8.2, 40, y, a.drug) + " " + tAt("F1", 8.2, 250, y, a.sens) + " " + tAt("F1", 8.2, 415, y, a.mic || "-"));
               y -= 13;
             });
           }
@@ -2554,26 +2576,33 @@
           lines.forEach(ln => {
             wrapText(ln, 94).forEach(wl => {
               if (y < 145) return;
-              ops.push("0.059 0.090 0.165 rg BT /F1 8.6 Tf 40 " + y + " Td (" + pdfEsc(wl) + ") Tj ET");
+              ops.push("0.059 0.090 0.165 rg");
+              ops.push(tAt("F1", 8.6, 40, y, wl));
               y -= 12;
             });
           });
         } else {
-          ops.push("0.94 0.96 0.98 rg 36 " + (y - 4) + " 523 17 re f");
-          ops.push("0.2 0.25 0.33 RG 1 w 36 " + (y - 4) + " m 559 " + (y - 4) + " l S 36 " + (y + 13) + " m 559 " + (y + 13) + " l S");
-          ops.push("0.059 0.090 0.165 rg BT /F2 7.8 Tf 40 " + y + " Td (TEST / INVESTIGATION) Tj 232 " + y + " Td (RESULT) Tj 326 " + y + " Td (UNIT) Tj 392 " + y + " Td (NORMAL / REF. RANGE) Tj ET");
-          y -= 14;
+          ops.push("0.94 0.96 0.98 rg 36 " + (y - 4) + " 523 16 re f");
+          ops.push("0.2 0.25 0.33 RG 1 w 36 " + (y - 4) + " m 559 " + (y - 4) + " l S 36 " + (y + 12) + " m 559 " + (y + 12) + " l S");
+          ops.push("0.059 0.090 0.165 rg");
+          ops.push(
+            tAt("F2", 7.8, 40, y, "TEST / INVESTIGATION") + " " +
+            tAt("F2", 7.8, 232, y, "RESULT") + " " +
+            tAt("F2", 7.8, 326, y, "UNIT") + " " +
+            tAt("F2", 7.8, 392, y, "NORMAL / REF. RANGE")
+          );
+          y -= 14.5;
 
           const rows = getRowsFromObj(panel);
-          const availableHeight = 445; // y=606 down to y=161 (leaves plenty of room for Clinical Comment + Footer)
-          const rowStep = rows.length > 16 ? Math.max(11.2, Math.min(13.5, availableHeight / rows.length)) : 14.5;
-          const rowFont = rows.length > 18 ? "7.4" : "8";
+          const rowStep = rows.length > 16 ? 12.2 : 14.5;
+          const rowFont = rows.length > 18 ? "7.5" : "8";
 
           rows.forEach(r => {
-            if (y < 140) return;
+            if (y < 142) return;
             if (r.isHeader) {
               ops.push("0.94 0.96 0.98 rg 36 " + (y - 2.5) + " 523 " + (rowStep - 0.5).toFixed(1) + " re f");
-              ops.push("0.059 0.090 0.165 rg BT /F2 " + rowFont + " Tf 40 " + y + " Td (" + pdfEsc(r.param) + ") Tj ET");
+              ops.push("0.059 0.090 0.165 rg");
+              ops.push(tAt("F2", rowFont, 40, y, r.param));
               y -= rowStep;
               return;
             }
@@ -2583,29 +2612,33 @@
             else if (fl === "LOW") ops.push("0.11 0.3 0.85 rg");
             else ops.push("0.059 0.090 0.165 rg");
 
-            ops.push("BT /F2 " + rowFont + " Tf 40 " + y + " Td (" + pdfEsc(String(r.param || "").slice(0, 36)) + ") Tj ET");
-            ops.push("BT /F2 " + rowFont + " Tf 232 " + y + " Td (" + pdfEsc(resText.slice(0, 17)) + ") Tj ET");
-            ops.push("0.2 0.25 0.33 rg BT /F1 " + rowFont + " Tf 326 " + y + " Td (" + pdfEsc((r.unit || "-").slice(0, 12)) + ") Tj ET");
-            ops.push("0.059 0.090 0.165 rg BT /F2 " + rowFont + " Tf 392 " + y + " Td (" + pdfEsc((r.ref || "-").slice(0, 27)) + ") Tj ET");
+            ops.push(tAt("F2", rowFont, 40, y, String(r.param || "").slice(0, 36)));
+            ops.push(tAt("F2", rowFont, 232, y, resText.slice(0, 17)));
+            ops.push("0.2 0.25 0.33 rg");
+            ops.push(tAt("F1", rowFont, 326, y, (r.unit || "-").slice(0, 12)));
+            ops.push("0.059 0.090 0.165 rg");
+            ops.push(tAt("F2", rowFont, 392, y, (r.ref || "-").slice(0, 27)));
             ops.push("0.88 0.91 0.94 RG 0.4 w 36 " + (y - 2.5) + " m 559 " + (y - 2.5) + " l S");
             y -= rowStep;
           });
         }
 
-        if (panel.note && y > 130) {
-          y -= 4;
-          ops.push(`${primaryFill} BT /F2 7.8 Tf 38 ` + y + " Td (Clinical Interpretation / Comment:) Tj ET");
+        if (panel.note && y > 136) {
+          y -= 5;
+          ops.push(`${primaryFill}`);
+          ops.push(tAt("F2", 7.8, 38, y, "Clinical Interpretation / Comment:"));
           y -= 10;
           panel.note.split("\n").forEach(rawLine => {
             wrapText(rawLine, 102).forEach(nl => {
-              if (y < 122) return;
-              ops.push("0.2 0.25 0.33 rg BT /F1 7.3 Tf 38 " + y + " Td (" + pdfEsc(nl) + ") Tj ET");
+              if (y < 123) return;
+              ops.push("0.2 0.25 0.33 rg");
+              ops.push(tAt("F1", 7.3, 38, y, nl));
               y -= 9.5;
             });
           });
         }
 
-        // 5. Footer: QR Code (with full compact report payload so scanned view matches letterhead & logo!) + Technician + Signature & Stamp
+        // 5. Footer: QR Code + Technician + Signature & Stamp
         ops.push("0.8 0.84 0.88 RG 0.8 w 36 116 m 559 116 l S");
 
         let compactData = encodeCompactPanelPayload(s, panel, pIdx + 1, s.panels.length, false);
@@ -2637,23 +2670,31 @@
             }
           }
         }
-        ops.push("0.059 0.090 0.165 rg BT /F2 7.5 Tf 88 94 Td (Scan QR to Verify Report) Tj /F1 7.2 Tf 88 83 Td (Ref: " + pdfEsc(s.code) + "-P" + (pIdx + 1) + " | " + pdfEsc(s.status) + ") Tj ET");
+        ops.push("0.059 0.090 0.165 rg");
+        ops.push(tAt("F2", 7.5, 88, 94, "Scan QR to Verify Report"));
+        ops.push("0.39 0.45 0.54 rg");
+        ops.push(tAt("F1", 7.2, 88, 83, "Ref: " + s.code + "-P" + (pIdx + 1) + " | " + s.status));
 
-        ops.push("0.28 0.33 0.41 rg BT /F2 7.5 Tf 202 72 Td (" + pdfEsc(techLine.slice(0, 44)) + ") Tj ET");
+        ops.push("0.28 0.33 0.41 rg");
+        ops.push(tAt("F2", 7.5, 202, 72, techLine.slice(0, 44)));
 
-        // Stamp & Doctor Signature marks
         ops.push(`${primaryStroke} 1 w 402 88 m 426 88 l 426 108 l 402 108 l h S`);
-        ops.push(`${primaryFill} BT /F2 6 Tf 405 96 Td (VERIFIED) Tj ET`);
+        ops.push(`${primaryFill}`);
+        ops.push(tAt("F2", 6, 405, 96, "VERIFIED"));
         ops.push("0.059 0.250 0.650 RG 1.2 w 450 90 m 468 101 l 480 92 l 502 103 l S");
-        ops.push("0.059 0.090 0.165 rg BT /F2 8 Tf 385 76 Td (" + pdfEsc(docObj.name.slice(0, 38)) + ") Tj ET");
-        ops.push("0.39 0.45 0.54 rg BT /F1 7.2 Tf 385 65 Td (" + pdfEsc((docObj.reg || "").slice(0, 42)) + ") Tj ET");
+        ops.push("0.059 0.090 0.165 rg");
+        ops.push(tAt("F2", 8, 385, 76, docObj.name.slice(0, 38)));
+        ops.push("0.39 0.45 0.54 rg");
+        ops.push(tAt("F1", 7.2, 385, 65, (docObj.reg || "").slice(0, 42)));
 
         if (pIdx === s.panels.length - 1) {
-          ops.push("0.059 0.090 0.165 rg BT /F2 7.5 Tf 255 52 Td (*** END OF REPORT ***) Tj ET");
+          ops.push("0.059 0.090 0.165 rg");
+          ops.push(tAt("F2", 7.5, 255, 52, "*** END OF REPORT ***"));
         }
         if (footerBar && !isWithoutHeader) {
           ops.push(`${primaryFill} 36 34 523 17 re f`);
-          ops.push("1 1 1 rg BT /F2 7.2 Tf 46 40 Td (" + pdfEsc(footerBar.slice(0, 96)) + ") Tj ET");
+          ops.push("1 1 1 rg");
+          ops.push(tAt("F2", 7.2, 46, 40, footerBar.slice(0, 96)));
         }
         return ops.join("\n");
       });
@@ -5005,7 +5046,7 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
       checkLicenseLock();
       const visible = getVisibleSamples();
       const activeVisible = visible.filter(s => !s.cancelled);
-      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v33`;
+      document.getElementById("activeLabTitle").textContent = `${state.brand} — Enterprise Suite v34`;
       document.getElementById("brandInput").value = state.brand;
       document.getElementById("pinInput").value = state.pin || "1234";
       document.getElementById("cloudUrlInput").value = state.cloudUrl || "";
