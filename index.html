@@ -73,9 +73,81 @@
       background: transparent;
       box-shadow: none;
     }
+    body.qr-standalone-mode .report-page {
+      padding: 12px 16px !important;
+      margin: 0 auto !important;
+      max-width: 794px !important;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+    }
+    body.qr-standalone-mode .lh-style-gradient,
+    body.qr-standalone-mode .lh-style-boxed,
+    body.qr-standalone-mode .lh-style-classic {
+      padding: 10px 14px !important;
+      margin-bottom: 8px !important;
+    }
+    body.qr-standalone-mode .std-lh-logo {
+      width: 54px !important;
+      height: 54px !important;
+    }
+    body.qr-standalone-mode .std-lh-name {
+      font-size: 1.25rem !important;
+    }
+    body.qr-standalone-mode .std-patient-grid {
+      padding: 6px 10px !important;
+      gap: 3px 14px !important;
+      font-size: 0.76rem !important;
+      margin-bottom: 8px !important;
+    }
+    body.qr-standalone-mode .dept-banner {
+      padding: 4px 8px !important;
+      margin-bottom: 6px !important;
+      font-size: 0.78rem !important;
+    }
+    body.qr-standalone-mode .std-report-table th {
+      padding: 4px 6px !important;
+      font-size: 0.72rem !important;
+    }
+    body.qr-standalone-mode .std-report-table td {
+      padding: 3.5px 6px !important;
+      font-size: 0.76rem !important;
+    }
+    body.qr-standalone-mode .panel-note {
+      margin-top: 6px !important;
+      padding: 5px 9px !important;
+      font-size: 0.72rem !important;
+      line-height: 1.35 !important;
+    }
+    body.qr-standalone-mode .sig-row {
+      margin-top: 10px !important;
+      padding-top: 8px !important;
+      font-size: 0.75rem !important;
+    }
+    body.qr-standalone-mode .qr-frame img,
+    body.qr-standalone-mode .qr-frame canvas {
+      width: 84px !important;
+      height: 84px !important;
+    }
+    body.qr-standalone-mode .lh-bottom-bar {
+      margin-top: 6px !important;
+      padding: 4px 8px !important;
+      font-size: 0.68rem !important;
+    }
+    @page {
+      size: A4 portrait;
+      margin: 6mm;
+    }
     @media print {
       body.qr-standalone-mode #qrViewerBanner {
         display: none !important;
+      }
+      body.qr-standalone-mode .report-page {
+        padding: 6px 10px !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
       }
     }
 
@@ -2342,7 +2414,9 @@
           lab: {
             nm: state.lhName, tg: state.lhTagline, ad: state.lhAddress,
             rg: state.lhRegNo, tm: state.lhTiming, tc: state.lhTech,
-            cl: state.lhColor, ac: state.lhAccent, fb: state.lhFooterBar
+            cl: state.lhColor, ac: state.lhAccent, fb: state.lhFooterBar,
+            tp: (state.lhTemplate === "without" || state.lhTemplate === "banner") ? "gradient" : (state.lhTemplate || "gradient"),
+            lp: state.logoPreset || "microscope"
           },
           doc: state.doctors[s.doctorIdx || 0] || state.doctors[0],
           p: s.panels.map(pn => ({
@@ -2397,6 +2471,7 @@
 
     function encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, stripNotes = false) {
       try {
+        const activeTpl = (state.lhTemplate === "without" || state.lhTemplate === "banner") ? "gradient" : (state.lhTemplate || "gradient");
         const mini = {
           c: s.code, dt: s.dateTime, n: s.name, as: s.ageSex, ph: s.phone,
           rf: s.ref, rm: stripNotes ? "" : s.remark, sr: s.source, st: s.status, am: !!s.isAmended,
@@ -2404,13 +2479,14 @@
           lab: {
             nm: state.lhName, tg: stripNotes ? "" : state.lhTagline, ad: state.lhAddress,
             rg: stripNotes ? "" : state.lhRegNo, tm: stripNotes ? "" : state.lhTiming, tc: state.lhTech,
-            cl: state.lhColor, ac: state.lhAccent, fb: stripNotes ? "" : state.lhFooterBar
+            cl: state.lhColor, ac: state.lhAccent, fb: stripNotes ? "" : state.lhFooterBar,
+            tp: activeTpl, lp: state.logoPreset || "microscope"
           },
           doc: state.doctors[s.doctorIdx || 0] || state.doctors[0],
           p: (panelObj ? [panelObj] : s.panels).map(pn => ({
             nm: pn.name, dp: pn.dept, rt: pn.reportType || "numeric",
             sp: pn.sampleType || "", mt: stripNotes ? "" : (pn.method || ""), nt: stripNotes ? "" : (pn.note || ""),
-            rw: (pn.rows || []).filter(r => !r.isHeader).map(r => ({
+            rw: (pn.rows || []).map(r => r.isHeader ? { param: r.param, isHeader: true } : ({
               param: r.param, val: r.val, unit: r.unit, ref: r.ref
             })),
             cd: pn.cultureData || null,
@@ -2664,7 +2740,15 @@
         // 5. Footer: QR Code + Technician + Signature & Stamp
         ops.push("0.8 0.84 0.88 RG 0.8 w 36 116 m 559 116 l S");
 
-        const qrUrl = targetBase + "?report=" + encodeURIComponent(s.code) + "&p=" + (pIdx + 1) + "&lh=1";
+        let pdfComp = encodeCompactPanelPayload(s, panel, pIdx + 1, panelsList.length, false);
+        let qrUrl = pdfComp ? (targetBase + "?report=" + encodeURIComponent(s.code) + "&p=" + (pIdx + 1) + "&d=" + pdfComp) : (targetBase + "?report=" + encodeURIComponent(s.code) + "&p=" + (pIdx + 1));
+        if (qrUrl.length > 1140) {
+          pdfComp = encodeCompactPanelPayload(s, panel, pIdx + 1, panelsList.length, true);
+          qrUrl = targetBase + "?report=" + encodeURIComponent(s.code) + "&p=" + (pIdx + 1) + "&d=" + pdfComp;
+        }
+        if (qrUrl.length > 1140) {
+          qrUrl = targetBase + "?report=" + encodeURIComponent(s.code) + "&p=" + (pIdx + 1);
+        }
         const qrMod = MiniQR.buildMatrix(qrUrl);
         const qN = qrMod.length;
         const qrBoxSize = 44;
@@ -4219,7 +4303,7 @@
       }
 
       const _rawTpl = state.lhTemplate || "gradient";
-      const tpl = (document.body.classList.contains("qr-standalone-mode") && _rawTpl === "without") ? "gradient" : _rawTpl;
+      const tpl = (document.body.classList.contains("qr-standalone-mode") && (_rawTpl === "without" || _rawTpl === "banner")) ? "gradient" : _rawTpl;
       const labName = state.lhName || "SMART PATHOLOGY LAB";
       const tag = state.lhTagline || "";
       const addr = state.lhAddress || "";
@@ -4246,11 +4330,11 @@
         let fullScanUrl = compactData
           ? `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&d=${compactData}`
           : `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}`;
-        if (fullScanUrl.length > 1120) {
+        if (fullScanUrl.length > 1140) {
           compactData = encodeCompactPanelPayload(s, panelObj, pageNum, totalPages, true);
           fullScanUrl = `${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}&d=${compactData}`;
         }
-        if (fullScanUrl.length <= 1120) {
+        if (fullScanUrl.length <= 1140) {
           return MiniQR.toDataURL(fullScanUrl);
         }
         return MiniQR.toDataURL(`${targetBase}?report=${encodeURIComponent(s.code)}&p=${pageNum}`);
@@ -5024,13 +5108,25 @@ print("PathoCloud Analyzer Bridge v19 running on LAN 192.168.1.4...")
             state.lhColor = decodedSample._sharedLab.cl || state.lhColor;
             state.lhAccent = decodedSample._sharedLab.ac || state.lhAccent;
             state.lhFooterBar = decodedSample._sharedLab.fb || state.lhFooterBar;
+            const sharedTpl = decodedSample._sharedLab.tp || "gradient";
+            state.lhTemplate = (sharedTpl === "without" || sharedTpl === "banner") ? "gradient" : sharedTpl;
+            const sharedLp = decodedSample._sharedLab.lp || "microscope";
+            state.logoPreset = sharedLp;
+            if (sharedLp === "dna") state.logoImg = SVG_PRESETS.dna;
+            else if (sharedLp === "none") state.logoImg = "";
+            else state.logoImg = SVG_PRESETS.microscope;
           }
           if (decodedSample._sharedDoc) {
             state.doctors = [decodedSample._sharedDoc];
             decodedSample.doctorIdx = 0;
           }
           state.samples = [decodedSample];
-        } else if (state.cloudUrl && !state.samples.find(s => s.code === repCode)) {
+        }
+        if (state.lhTemplate === "without" || state.lhTemplate === "banner") {
+          state.lhTemplate = "gradient";
+        }
+        const pmSel = document.getElementById("lhPageMode");
+        if (pmSel) pmSel.value = "combined"; else if (state.cloudUrl && !state.samples.find(s => s.code === repCode)) {
           await syncWithCloud("pull");
         }
 
